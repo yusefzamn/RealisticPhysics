@@ -155,8 +155,7 @@ public final class BlockFragmentParticle extends BlockDustParticle {
             vertices.vertex(point[0], point[1], point[2])
                     .color(shade, shade, shade, particleAlpha)
                     .texture(u, v)
-                    .light(light)
-                    .next();
+                    .light(light);
         }
     }
 }
