@@ -13,9 +13,10 @@ The project is being developed in staged milestones. The current work targets th
 - Uses Minecraft's client particle collision and gravity path, with impact-speed-based bounded bounces.
 - Adds damped wall rebounds and couples horizontal movement to visible ground rolling.
 - Applies ground friction and angular damping so fragments settle instead of spinning forever.
-- Adds a small block-textured dust burst while relying on Minecraft's original break sound to avoid audio duplication.
+- Replaces the vanilla high-count block-break debris burst with eight custom fragments and up to four block-textured dust particles per break, subject to per-tick caps.
+- Keeps Minecraft's original block-break sound and does not add a second sound layer.
 - Caps the effect at 48 fragments and 24 dust particles per client tick.
-- Hooks Minecraft's client-world block-break particle method so locally and remotely received break effects use the same path; no separate player-mining callback is registered.
+- Hooks Minecraft 1.21.1's `ClientWorld.addBlockBreakParticles` method and replaces its vanilla debris burst; no separate player-mining callback is registered.
 - Renders the fragments in Minecraft's terrain particle batch; no server entities are spawned and block drops are unchanged.
 
 ### Known limitations
