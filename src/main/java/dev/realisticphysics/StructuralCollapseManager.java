@@ -49,7 +49,7 @@ public final class StructuralCollapseManager {
     public static void register() {
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerWorld serverWorld) {
-                // A neighboring structural block is a candidate only when
+                // A neighboring eligible full-cube block is a candidate only when
                 // the removed block actually supported it at their shared face.
                 // Adjacency alone must not trigger a collapse check.
                 for (Direction direction : Direction.values()) {
@@ -74,7 +74,7 @@ public final class StructuralCollapseManager {
         ServerWorldEvents.UNLOAD.register((server, world) ->
                 PENDING.remove(world.getRegistryKey())
         );
-        RealisticPhysics.LOGGER.info("Opt-in bounded structural support checks initialized.");
+        RealisticPhysics.LOGGER.info("Bounded full-cube structural support checks initialized.");
     }
 
     private static void enqueue(ServerWorld world, BlockPos candidate, boolean confirmedCollapse) {
@@ -292,7 +292,7 @@ public final class StructuralCollapseManager {
                 && state.getHardness(world, pos) >= 0.0F
                 && state.isSolidBlock(world, pos)
                 // Falling-block clusters are currently grid-connected rather
-                // than shape-connected. Restrict tagged members to full cubes
+                // than shape-connected. Restrict moving members to full cubes
                 // so slabs, stairs, fences, panes and walls cannot be joined
                 // across empty space and then dropped as a false component.
                 && state.isFullCube(world, pos);
