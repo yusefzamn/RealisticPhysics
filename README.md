@@ -17,7 +17,7 @@ The project is being developed in staged milestones. The block-break fragment mi
 - On first contact with water, damps the fragment's velocity and emits one vanilla splash particle. Each fragment can trigger this at most once, so it does not create a continuous particle stream.
 - Replaces the vanilla high-count block-break debris burst with eight custom fragments and up to four block-textured dust particles per break, subject to per-tick caps.
 - Keeps Minecraft's original block-break sound and does not add a second sound layer.
-- Caps the effect at 48 fragments and 24 dust particles per client tick.
+- Caps the effect at 48 fragments and 24 dust particles per client tick, and uses Minecraft's particle-group limit to keep at most 96 custom fragments active in a client particle manager.
 - Hooks Minecraft 1.21.1's `ClientWorld.addBlockBreakParticles` method and replaces its vanilla debris burst; no separate player-mining callback is registered.
 - Renders the fragments in Minecraft's terrain particle batch; no server entities are spawned and block drops are unchanged.
 
@@ -66,7 +66,7 @@ Richer structural behavior, debris-to-block interactions, broader fluid interact
 ## Performance principles
 
 - No additional ticking entities are created for block-break visuals or water-current effects.
-- Particle count and lifetime are bounded.
+- Particle count and lifetime are bounded, including a hard 96-fragment active cap enforced by Minecraft's particle manager.
 - Fragment simulation uses Minecraft's client particle tick and collision path.
 - Surface-friction lookup occurs only for grounded fragments, with no neighborhood scan.
 - Each fragment can emit at most one water-entry splash; no repeated splash particles are spawned while submerged.
