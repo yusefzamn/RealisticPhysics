@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.math.random.Random;
 
 public final class RealisticPhysicsClient implements ClientModInitializer {
@@ -68,9 +67,6 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
                 dustThisTick++;
             }
 
-            // A quiet secondary crunch layer; vanilla's normal break sound remains intact.
-            world.playSound(player, pos, state.getSoundGroup().getBreakSound(),
-                    SoundCategory.BLOCKS, 0.22f, 0.82f + random.nextFloat() * 0.18f);
         });
 
         RealisticPhysics.LOGGER.info("Client 3D block-fragment physics initialized.");
