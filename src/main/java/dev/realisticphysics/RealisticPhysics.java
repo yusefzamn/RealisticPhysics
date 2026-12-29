@@ -11,5 +11,6 @@ public final class RealisticPhysics implements ModInitializer {
     @Override
     public void onInitialize() {
         LOGGER.info("Realistic Physics initialized.");
+        StructuralCollapseManager.register();
     }
 }
