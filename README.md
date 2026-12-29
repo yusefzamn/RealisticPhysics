@@ -4,22 +4,20 @@ A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
 ## Current implementation
 
-- Block-break particles using the original block state.
-- Bounded, block-shaped falling debris with vanilla gravity and collision.
-- Physical debris is disabled for blocks with block entities and blocks without a collision shape.
-- Debris disappears on landing and does not place a replacement block or drop an item.
-- A hard local cap of four active debris entities within a 12-block radius prevents mining large areas from creating unbounded entity counts.
+- Breaking a block emits 16 small block-textured fragments using the original block state.
+- Fragments use Minecraft's native client particle simulation rather than spawning a full-size falling-block entity.
+- The particle count and spread are deliberately bounded per block break for low-memory devices.
+- The previous full-block falling debris prototype has been removed because it looked unnatural and created unnecessary entities.
 
 ## Performance principles
 
-- All world changes and debris spawning run on the logical server.
-- Simulation is delegated to Minecraft's existing FallingBlockEntity implementation rather than a custom per-frame physics loop.
-- Particle and entity counts are bounded.
-- Inventory-bearing blocks are excluded to avoid losing block-entity data.
+- Block-break events are handled on the logical server and sent through Minecraft's particle system.
+- No custom per-particle tick loop or additional physics entities are created.
+- Fragment appearance uses the broken block's own texture.
 
 ## Known limitations
 
-This milestone is block-break debris, not complete rigid-body simulation. It does not yet implement structural collapse, falling trees, item rigid-body physics, fluid simulation, or multi-block destruction. The current debris is a short-lived visual/physical effect and is not a persistent dropped block.
+This is a lightweight visual-fragment improvement, not yet a rigid-body debris system. Vanilla particles provide their built-in movement and collision behavior, but this version does not implement controllable fragment rotation, convincing rigid-body bouncing/rolling, structural collapse, falling trees, item physics, or fluid simulation. Those require a dedicated client-side particle/entity renderer and further performance testing.
 
 ## Build
 
