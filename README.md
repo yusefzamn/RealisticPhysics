@@ -4,7 +4,7 @@ A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
 ## Development status
 
-The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver.
+The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver. Phase 3 now contains an initial bounded interaction between flowing water and loose debris; it does not replace Minecraft's fluid engine.
 
 ### Block-break fragment milestone
 
@@ -45,16 +45,29 @@ This is a small connected-component/anchor heuristic, not a structural-strength 
 
 The trigger currently covers successful player block breaks only, and only when the removed block had mutual CENTER face support with an adjacent tagged member. This avoids treating an unrelated adjacent block as a lost brace. Explosions, pistons, commands, world edits and other block changes are not hooked. Do not tag ordinary building blocks indiscriminately: only opt in blocks whose intended behavior is compatible with this experimental gravity/collapse model. Vanilla support-sensitive blocks (such as torches and rails) continue to use their own normal neighbor-update behavior.
 
+### Water and loose-debris interaction (phase 3, initial)
+
+- Minecraft continues to own water propagation, source/flowing states, scheduled fluid ticks, collision and the standard fluid-current response. The mod does not run a second fluid-spread simulation or rewrite water block states.
+- Every four world ticks, the server checks only a 12-block area around each player for item entities and falling-block debris that are currently submerged in water.
+- A small extra horizontal impulse is derived from the local `FluidState.getVelocity` vector and applied to those loose objects, so flowing water can influence dropped items and falling debris more noticeably.
+- The pass is capped at 24 candidate entities per world update, deduplicates entities seen by multiple players, and creates no new entities or persistent per-entity state.
+- Still water produces no additional impulse when its flow vector is effectively zero.
+
+#### Water-system limitations
+
+This is an additional debris-current effect, not a new fluid solver. It does not make water spread faster, change fluid levels, push players or mobs beyond vanilla behavior, simulate pressure, buoyancy forces, erosion, or water damage to blocks. The current pass only affects item entities and falling-block debris near players. Further work is needed for broader debris/environment interaction and visual feedback.
+
 ### Later milestones
 
-Water/fluid simulation, richer structural behavior, debris-to-block interactions, and further performance controls are not implemented yet.
+Richer structural behavior, debris-to-block interactions, and further performance controls remain in progress.
 
 ## Performance principles
 
-- No additional ticking entities are created for block-break visuals.
+- No additional ticking entities are created for block-break visuals or water-current effects.
 - Particle count and lifetime are bounded.
 - Fragment simulation uses Minecraft's client particle tick and collision path.
 - Structural discovery is bounded by component size, scan radius, queue size and per-tick work.
+- Water-current checks run once every four world ticks, only around players, and are capped at 24 candidate entities per world update.
 - Falling-block entities use vanilla movement and collision rather than a custom server-side rigid-body engine.
 - Fragment geometry uses fixed-size per-particle buffers rather than allocating vertex arrays every frame.
 
