@@ -31,6 +31,8 @@ This is a visual fragment system with simplified collision, not a full rigid-bod
 - If the component has no such anchor, all discovered members are queued for individual vanilla falling-block conversion. The blocks are not combined into one rigid cluster.
 - Components larger than 32 tagged blocks, components extending beyond the six-block scan radius, and components containing block entities or non-solid members are rejected conservatively; the mod does not partially collapse an ambiguous component.
 - Only blocks explicitly added to the tag are eligible. The bundled tag is intentionally empty, so normal builds and player structures are unaffected by default.
+- Before each individual block is converted, the remaining connected component is scanned again. If a brace has been placed or the component becomes ambiguous/anchored while waiting in the queue, that block is not moved.
+- Positions in unloaded chunks are skipped, and a component scan aborts if any inspected neighbor lies in an unloaded chunk; this avoids treating unknown terrain as empty support or forcing chunk reads.
 - Vanilla handles falling movement, collision, landing and client synchronization. A maximum of eight nearby active falling-block entities is allowed; additional confirmed blocks wait in the bounded queue.
 - Work is bounded to 64 queued positions per world and two queue checks per world tick. Pending checks are cleared when a world unloads.
 
