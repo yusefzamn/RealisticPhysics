@@ -5,6 +5,8 @@ import net.minecraft.client.particle.BlockDustParticle;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
@@ -14,9 +16,6 @@ import net.minecraft.util.math.Vec3d;
  */
 public final class BlockFragmentParticle extends BlockDustParticle {
     private static final int MAX_BOUNCES = 2;
-    private static final float DEFAULT_GROUND_FRICTION = 0.72f;
-    private static final float MIN_GROUND_FRICTION = 0.55f;
-    private static final float MAX_GROUND_FRICTION = 0.92f;
     private static final float DEFAULT_GROUND_FRICTION = 0.72f;
     private static final float MIN_GROUND_FRICTION = 0.55f;
     private static final float MAX_GROUND_FRICTION = 0.92f;
@@ -37,6 +36,7 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     private float spinZ;
     private final float[][] renderPoints = new float[8][3];
     private int bounceCount;
+    private boolean hasEnteredWater;
     private float rotationX;
     private float rotationY;
     private float rotationZ;
@@ -82,6 +82,7 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         double incomingY = this.velocityY;
         double incomingZ = this.velocityZ;
         super.tick();
+        handleWaterContact();
 
         // Particle.move clips blocked motion. A sharp loss of displacement
         // indicates contact; use a small damped response instead of a rigid solver.
@@ -134,6 +135,28 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         if (this.age > this.maxAge - 8) {
             this.setAlpha(Math.max(0.0f, (this.maxAge - this.age) / 8.0f));
         }
+    }
+
+    private void handleWaterContact() {
+        if (this.hasEnteredWater || this.removed) {
+            return;
+        }
+        BlockPos fluidPos = BlockPos.ofFloored(this.x, this.y, this.z);
+        if (!this.world.getFluidState(fluidPos).isIn(FluidTags.WATER)) {
+            return;
+        }
+
+        this.hasEnteredWater = true;
+        this.velocityX *= 0.62;
+        this.velocityY *= 0.38;
+        this.velocityZ *= 0.62;
+
+        // One lightweight splash per fragment, never a per-tick water effect.
+        this.world.addParticle(
+                ParticleTypes.SPLASH,
+                this.x, this.y, this.z,
+                this.velocityX * 0.18, 0.035, this.velocityZ * 0.18
+        );
     }
 
     private float getGroundFriction() {
