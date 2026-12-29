@@ -25,9 +25,10 @@ import net.minecraft.world.World;
  * Conservative, server-authoritative support-loss handling.
  *
  * Only blocks explicitly added to the structural_blocks block tag are eligible.
- * A candidate is considered unsupported only when none of its six neighboring
- * blocks provides a full-square supporting face. Block entities and non-solid
- * blocks are never moved.
+ * Tagged blocks use gravity-style support: only a full-square face directly
+ * below the block prevents falling. This is intentionally opt-in because
+ * horizontal neighbors do not act as structural braces in this simple model.
+ * Block entities and non-solid blocks are never moved.
  */
 public final class StructuralCollapseManager {
     public static final TagKey<Block> STRUCTURAL_BLOCKS = TagKey.of(
@@ -93,7 +94,7 @@ public final class StructuralCollapseManager {
                 continue;
             }
 
-            if (hasFullSquareSupport(world, pos)) {
+            if (hasFullSquareSupportBelow(world, pos)) {
                 continue;
             }
 
@@ -105,11 +106,17 @@ public final class StructuralCollapseManager {
             ).size();
 
             if (activeFallingBlocks >= MAX_ACTIVE_FALLING_BLOCKS_NEARBY) {
+                // Keep the candidate queued; it can proceed when nearby entities settle.
+                enqueue(world, pos);
                 continue;
             }
 
             // Vanilla handles entity movement, synchronization, collision and landing.
             FallingBlockEntity.spawnFromBlock(world, pos, state);
+
+            // Check the block immediately above after this block has been removed.
+            // This creates a bounded vertical chain instead of scanning whole structures.
+            enqueue(world, pos.up());
         }
 
         if (pending.positions.isEmpty()) {
@@ -117,19 +124,10 @@ public final class StructuralCollapseManager {
         }
     }
 
-    private static boolean hasFullSquareSupport(ServerWorld world, BlockPos pos) {
-        for (Direction direction : Direction.values()) {
-            BlockPos neighborPos = pos.offset(direction);
-            BlockState neighborState = world.getBlockState(neighborPos);
-            if (neighborState.isSideSolidFullSquare(
-                    world,
-                    neighborPos,
-                    direction.getOpposite()
-            )) {
-                return true;
-            }
-        }
-        return false;
+    private static boolean hasFullSquareSupportBelow(ServerWorld world, BlockPos pos) {
+        BlockPos supportPos = pos.down();
+        BlockState supportState = world.getBlockState(supportPos);
+        return supportState.isSideSolidFullSquare(world, supportPos, Direction.UP);
     }
 
     private static final class PendingChecks {
