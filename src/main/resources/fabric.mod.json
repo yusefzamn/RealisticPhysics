@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "realisticphysics",
+  "version": "${version}",
+  "name": "Realistic Physics",
+  "description": "A performance-conscious physics foundation for Minecraft Java Edition.",
+  "authors": ["yusefzamn"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.realisticphysics.RealisticPhysics"] },
+  "depends": {
+    "fabricloader": ">=0.16.5",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
