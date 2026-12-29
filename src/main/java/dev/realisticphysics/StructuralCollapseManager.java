@@ -20,6 +20,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.World;
 
 /**
@@ -40,6 +42,7 @@ public final class StructuralCollapseManager {
     private static final int MAX_COMPONENT_BLOCKS = 32;
     private static final int MAX_COMPONENT_RADIUS = 6;
     private static final double ACTIVE_ENTITY_RADIUS = 16.0;
+    private static final double MAX_EXPLOSION_IMPULSE = 0.42;
 
     private static final Map<RegistryKey<World>, PendingChecks> PENDING = new HashMap<>();
 
@@ -78,6 +81,10 @@ public final class StructuralCollapseManager {
     }
 
     private static void enqueue(ServerWorld world, BlockPos candidate, boolean confirmedCollapse) {
+        enqueue(world, candidate, confirmedCollapse, Vec3d.ZERO);
+    }
+
+    private static void enqueue(ServerWorld world, BlockPos candidate, boolean confirmedCollapse, Vec3d impulse) {
         PendingChecks pending = PENDING.computeIfAbsent(
                 world.getRegistryKey(),
                 ignored -> new PendingChecks()
@@ -88,6 +95,7 @@ public final class StructuralCollapseManager {
             if (confirmedCollapse) {
                 pending.confirmedCollapse.add(immutablePos);
             }
+            if (impulse.lengthSquared() > 0.0) pending.impulses.merge(immutablePos, impulse, (a, b) -> a.lengthSquared() >= b.lengthSquared() ? a : b);
             return;
         }
 
@@ -100,6 +108,7 @@ public final class StructuralCollapseManager {
             pending.confirmedCollapse.add(immutablePos);
         }
         pending.positions.addLast(immutablePos);
+        if (impulse.lengthSquared() > 0.0) pending.impulses.put(immutablePos, impulse);
     }
 
     private static boolean enqueueConfirmedComponent(ServerWorld world, List<BlockPos> members) {
@@ -197,12 +206,48 @@ public final class StructuralCollapseManager {
                 continue;
             }
 
-            FallingBlockEntity.spawnFromBlock(world, pos, state);
+            FallingBlockEntity falling = FallingBlockEntity.spawnFromBlock(world, pos, state);
+            Vec3d impulse = pending.impulses.remove(pos);
+            if (impulse != null && impulse.lengthSquared() > 0.0) {
+                falling.setVelocity(impulse);
+            }
         }
 
         if (pending.positions.isEmpty()) {
             PENDING.remove(worldKey);
         }
+    }
+
+    /** Called on the server after vanilla has applied an explosion. */
+    public static void onExplosion(ServerWorld world, Explosion explosion) {
+        Vec3d center = explosion.getPosition();
+        double power = Math.min(6.0, Math.max(0.0, explosion.getPower()));
+        if (power <= 0.0) return;
+        int inspected = 0;
+        for (BlockPos affected : explosion.getAffectedBlocks()) {
+            if (++inspected > 96) break;
+            for (Direction direction : Direction.values()) {
+                BlockPos candidate = affected.offset(direction);
+                if (!isChunkLoaded(world, candidate)) continue;
+                BlockState state = world.getBlockState(candidate);
+                if (!isEligibleStructuralBlock(world, candidate, state)) continue;
+                double dx = candidate.getX() + 0.5 - center.x;
+                double dy = candidate.getY() + 0.5 - center.y;
+                double dz = candidate.getZ() + 0.5 - center.z;
+                double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                double radius = Math.max(1.0, power * 2.0);
+                double falloff = Math.max(0.0, 1.0 - distance / radius);
+                if (falloff <= 0.0) continue;
+                double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                double nx = length > 0.001 ? dx / length : 0.0;
+                double ny = length > 0.001 ? dy / length : 0.25;
+                double nz = length > 0.001 ? dz / length : 0.0;
+                double strength = Math.min(MAX_EXPLOSION_IMPULSE, 0.08 + power * 0.035) * falloff;
+                Vec3d impulse = new Vec3d(nx * strength, Math.min(0.28, Math.max(0.04, ny * strength + 0.10 * falloff)), nz * strength);
+                enqueue(world, candidate, false, impulse);
+            }
+        }
+        LeavesPhysicsManager.queueExplosionLeaves(world, explosion);
     }
 
     private static Component inspectComponent(ServerWorld world, BlockPos start) {
@@ -312,5 +357,6 @@ public final class StructuralCollapseManager {
         private final ArrayDeque<BlockPos> positions = new ArrayDeque<>();
         private final Set<BlockPos> queued = new HashSet<>();
         private final Set<BlockPos> confirmedCollapse = new HashSet<>();
+        private final Map<BlockPos, Vec3d> impulses = new HashMap<>();
     }
 }
