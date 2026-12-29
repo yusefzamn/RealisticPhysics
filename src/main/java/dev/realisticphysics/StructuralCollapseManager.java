@@ -95,6 +95,35 @@ public final class StructuralCollapseManager {
         pending.positions.addLast(immutablePos);
     }
 
+    private static boolean enqueueConfirmedComponent(ServerWorld world, List<BlockPos> members) {
+        PendingChecks pending = PENDING.computeIfAbsent(
+                world.getRegistryKey(),
+                ignored -> new PendingChecks()
+        );
+
+        int additionalPositions = 0;
+        for (BlockPos member : members) {
+            if (!pending.queued.contains(member)) {
+                additionalPositions++;
+            }
+        }
+
+        // Reserve capacity for the whole component before changing the queue.
+        // This prevents a busy world from receiving a partial group collapse.
+        if (pending.positions.size() + additionalPositions > MAX_PENDING_PER_WORLD) {
+            return false;
+        }
+
+        for (BlockPos member : members) {
+            BlockPos immutablePos = member.toImmutable();
+            if (pending.queued.add(immutablePos)) {
+                pending.positions.addLast(immutablePos);
+            }
+            pending.confirmedCollapse.add(immutablePos);
+        }
+        return true;
+    }
+
     private static void process(ServerWorld world) {
         RegistryKey<World> worldKey = world.getRegistryKey();
         PendingChecks pending = PENDING.get(worldKey);
@@ -122,9 +151,7 @@ public final class StructuralCollapseManager {
                     continue;
                 }
 
-                for (BlockPos member : component.blocks()) {
-                    enqueue(world, member, true);
-                }
+                enqueueConfirmedComponent(world, component.blocks());
                 continue;
             }
 
