@@ -11,8 +11,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientWorld.class)
 public abstract class ClientWorldMixin {
-    @Inject(method = "addBlockBreakParticles", at = @At("HEAD"))
-    private void realisticphysics$spawnFragments(BlockPos pos, BlockState state, CallbackInfo ci) {
+    @Inject(method = "addBlockBreakParticles", at = @At("HEAD"), cancellable = true)
+    private void realisticphysics$replaceVanillaBreakParticles(
+            BlockPos pos, BlockState state, CallbackInfo ci
+    ) {
         RealisticPhysicsClient.spawnBlockBreakEffects((ClientWorld) (Object) this, pos, state);
+        // The custom fragments and dust replace the vanilla high-count block debris burst.
+        ci.cancel();
     }
 }
