@@ -4,7 +4,7 @@ A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
 ## Development status
 
-The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver. Phase 3 contains an initial bounded interaction between flowing water and loose debris. Phase 4 adds bounded fragment contact response, surface-dependent sliding and a one-shot water-entry effect. These systems remain unbuilt and untested in-game.
+The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver. Phase 3 contains an initial bounded interaction between flowing water and loose debris. Phase 4 adds bounded fragment contact response, surface-dependent sliding, one-shot water-entry feedback and capped surface-impact dust. Phase 5 reduces render-buffer allocations, reuses water-update tracking storage and imposes a hard active-fragment cap. All changes remain unbuilt and untested in-game.
 
 ### Block-break fragment milestone
 
@@ -62,7 +62,7 @@ This is an additional debris-current effect, not a new fluid solver. It does not
 
 ### Later milestones
 
-Richer structural behavior, debris-to-block interactions, broader fluid interaction and further performance controls remain in progress.
+Actual block damage or block-state changes caused by debris, richer structural behavior, broader fluid interaction and configurable performance controls remain future work.
 
 ## Performance principles
 
