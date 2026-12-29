@@ -16,7 +16,6 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
             Random random = Random.create();
             MinecraftClient client = MinecraftClient.getInstance();
             double centerX = pos.getX() + 0.5;
-            double centerY = pos.getY() + 0.5;
             double centerZ = pos.getZ() + 0.5;
 
             for (int i = 0; i < FRAGMENTS_PER_BREAK; i++) {
