@@ -4,7 +4,7 @@ A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
 ## Development status
 
-The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver. Phase 3 contains an initial bounded interaction between flowing water and loose debris. Phase 4 improves fragment contact response and surface-dependent sliding; these systems remain unbuilt and untested in-game.
+The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver. Phase 3 contains an initial bounded interaction between flowing water and loose debris. Phase 4 adds bounded fragment contact response, surface-dependent sliding and a one-shot water-entry effect. These systems remain unbuilt and untested in-game.
 
 ### Block-break fragment milestone
 
@@ -14,6 +14,7 @@ The project is being developed in staged milestones. The block-break fragment mi
 - Adds damped wall and ceiling responses when particle movement is clipped by world collision.
 - Couples horizontal movement to visible ground rolling and applies ground friction based on the slipperiness of the block directly beneath a grounded fragment. This lookup happens only while grounded and does not scan an area.
 - Applies angular damping so fragments settle instead of spinning forever.
+- On first contact with water, damps the fragment's velocity and emits one vanilla splash particle. Each fragment can trigger this at most once, so it does not create a continuous particle stream.
 - Replaces the vanilla high-count block-break debris burst with eight custom fragments and up to four block-textured dust particles per break, subject to per-tick caps.
 - Keeps Minecraft's original block-break sound and does not add a second sound layer.
 - Caps the effect at 48 fragments and 24 dust particles per client tick.
@@ -22,7 +23,7 @@ The project is being developed in staged milestones. The block-break fragment mi
 
 ### Known fragment limitations
 
-This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall and ceiling responses are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. Surface slipperiness is used as a simple sliding-friction approximation. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change.
+This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall and ceiling responses are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. Surface slipperiness is used as a simple sliding-friction approximation. Water contact is detected at the fragment's current block position, so very brief or partial fluid intersections may not trigger the splash; the effect is visual and does not simulate buoyancy or fluid forces. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change.
 
 ### Opt-in structural support-loss system (phase 2, experimental)
 
@@ -60,7 +61,7 @@ This is an additional debris-current effect, not a new fluid solver. It does not
 
 ### Later milestones
 
-Richer structural behavior, debris-to-block interactions, and further performance controls remain in progress.
+Richer structural behavior, debris-to-block interactions, broader fluid interaction and further performance controls remain in progress.
 
 ## Performance principles
 
@@ -68,6 +69,7 @@ Richer structural behavior, debris-to-block interactions, and further performanc
 - Particle count and lifetime are bounded.
 - Fragment simulation uses Minecraft's client particle tick and collision path.
 - Surface-friction lookup occurs only for grounded fragments, with no neighborhood scan.
+- Each fragment can emit at most one water-entry splash; no repeated splash particles are spawned while submerged.
 - Structural discovery is bounded by component size, scan radius, queue size and per-tick work.
 - Water-current checks run once every four world ticks, only around players, and are capped at 24 candidate entities per world update.
 - Falling-block entities use vanilla movement and collision rather than a custom server-side rigid-body engine.
