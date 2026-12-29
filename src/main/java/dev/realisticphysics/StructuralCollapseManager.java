@@ -138,6 +138,10 @@ public final class StructuralCollapseManager {
             boolean confirmedCollapse = pending.confirmedCollapse.remove(pos);
             checks++;
 
+            // Never inspect a queued position in an unloaded chunk.
+            if (!isChunkLoaded(world, pos)) {
+                continue;
+            }
             BlockState state = world.getBlockState(pos);
             if (!isEligibleStructuralBlock(world, pos, state)) {
                 continue;
