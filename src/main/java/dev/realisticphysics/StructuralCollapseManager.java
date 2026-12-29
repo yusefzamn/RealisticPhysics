@@ -155,6 +155,14 @@ public final class StructuralCollapseManager {
                 continue;
             }
 
+            // Re-discover the remaining component immediately before each
+            // conversion. Queue entries may wait many ticks, during which a
+            // player can place a brace or otherwise change the structure.
+            Component currentComponent = inspectComponent(world, pos);
+            if (currentComponent == null || currentComponent.anchored()) {
+                continue;
+            }
+
             Box nearby = new Box(pos).expand(ACTIVE_ENTITY_RADIUS);
             int activeFallingBlocks = world.getEntitiesByClass(
                     FallingBlockEntity.class,
@@ -195,6 +203,9 @@ public final class StructuralCollapseManager {
 
         while (!frontier.isEmpty()) {
             BlockPos current = frontier.removeFirst();
+            if (!isChunkLoaded(world, current)) {
+                return null;
+            }
             BlockState currentState = world.getBlockState(current);
 
             if (!isEligibleStructuralBlock(world, current, currentState)) {
@@ -211,6 +222,9 @@ public final class StructuralCollapseManager {
                 if (squaredDistance(start, neighborPos) > MAX_COMPONENT_RADIUS * MAX_COMPONENT_RADIUS) {
                     // A connected member beyond the scan radius makes this
                     // component ambiguous; do not collapse only its near part.
+                    if (!isChunkLoaded(world, neighborPos)) {
+                        return null;
+                    }
                     BlockState outside = world.getBlockState(neighborPos);
                     if (outside.isIn(STRUCTURAL_BLOCKS)) {
                         return null;
@@ -218,6 +232,9 @@ public final class StructuralCollapseManager {
                     continue;
                 }
 
+                if (!isChunkLoaded(world, neighborPos)) {
+                    return null;
+                }
                 BlockState neighborState = world.getBlockState(neighborPos);
                 if (neighborState.isIn(STRUCTURAL_BLOCKS)) {
                     if (visited.add(neighborPos.toImmutable())) {
@@ -237,6 +254,10 @@ public final class StructuralCollapseManager {
         }
 
         return new Component(List.copyOf(members), anchored);
+    }
+
+    private static boolean isChunkLoaded(ServerWorld world, BlockPos pos) {
+        return world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
     private static boolean isEligibleStructuralBlock(
