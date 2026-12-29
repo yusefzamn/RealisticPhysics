@@ -63,24 +63,46 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     @Override
     public void tick() {
         boolean wasOnGround = this.onGround;
-        double incomingVerticalSpeed = this.velocityY;
+        double incomingX = this.velocityX;
+        double incomingY = this.velocityY;
+        double incomingZ = this.velocityZ;
         super.tick();
 
-        if (!wasOnGround && this.onGround && incomingVerticalSpeed < -0.12
+        // Particle.move clips blocked horizontal motion. A sharp loss of displacement
+        // therefore indicates a wall/edge impact; use a small damped rebound.
+        double movedX = this.x - this.prevPosX;
+        double movedZ = this.z - this.prevPosZ;
+        if (Math.abs(incomingX) > 0.035 && Math.abs(movedX) < Math.abs(incomingX) * 0.35) {
+            this.velocityX = -incomingX * 0.18;
+        }
+        if (Math.abs(incomingZ) > 0.035 && Math.abs(movedZ) < Math.abs(incomingZ) * 0.35) {
+            this.velocityZ = -incomingZ * 0.18;
+        }
+
+        if (!wasOnGround && this.onGround && incomingY < -0.12
                 && this.bounceCount < MAX_BOUNCES) {
             this.bounceCount++;
-            this.velocityY = Math.min(0.20, Math.max(0.055, -incomingVerticalSpeed * 0.30));
+            this.velocityY = Math.min(0.20, Math.max(0.055, -incomingY * 0.30));
             this.velocityX *= 0.58;
             this.velocityZ *= 0.58;
             this.onGround = false;
         } else if (this.onGround) {
-            this.velocityX *= 0.68;
-            this.velocityZ *= 0.68;
-            this.spinX *= 0.72f;
-            this.spinY *= 0.72f;
-            this.spinZ *= 0.72f;
+            // Couple angular motion to horizontal travel so fragments visibly roll
+            // while sliding, then damp the spin as ground friction removes speed.
+            this.spinX = clamp(this.spinX * 0.45f + (float) this.velocityZ * 1.8f, -0.22f, 0.22f);
+            this.spinZ = clamp(this.spinZ * 0.45f - (float) this.velocityX * 1.8f, -0.22f, 0.22f);
+            this.velocityX *= 0.72;
+            this.velocityZ *= 0.72;
+            this.spinY *= 0.68f;
+
             if (Math.abs(this.velocityX) < 0.008) this.velocityX = 0.0;
             if (Math.abs(this.velocityZ) < 0.008) this.velocityZ = 0.0;
+            if (this.velocityX == 0.0 && this.velocityZ == 0.0) {
+                this.spinX *= 0.62f;
+                this.spinZ *= 0.62f;
+                if (Math.abs(this.spinX) < 0.012f) this.spinX = 0.0f;
+                if (Math.abs(this.spinZ) < 0.012f) this.spinZ = 0.0f;
+            }
         }
 
         this.rotationX += this.spinX;
@@ -90,6 +112,10 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         if (this.age > this.maxAge - 8) {
             this.setAlpha(Math.max(0.0f, (this.maxAge - this.age) / 8.0f));
         }
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     @Override
