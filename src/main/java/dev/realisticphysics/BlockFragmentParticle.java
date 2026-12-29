@@ -26,9 +26,9 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     private final float halfX;
     private final float halfY;
     private final float halfZ;
-    private final float spinX;
-    private final float spinY;
-    private final float spinZ;
+    private float spinX;
+    private float spinY;
+    private float spinZ;
     private final float[][] renderPoints = new float[8][3];
     private int bounceCount;
     private float rotationX;
@@ -63,17 +63,24 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     @Override
     public void tick() {
         boolean wasOnGround = this.onGround;
+        double incomingVerticalSpeed = this.velocityY;
         super.tick();
 
-        if (!wasOnGround && this.onGround && this.bounceCount < MAX_BOUNCES) {
+        if (!wasOnGround && this.onGround && incomingVerticalSpeed < -0.12
+                && this.bounceCount < MAX_BOUNCES) {
             this.bounceCount++;
-            this.velocityY = this.bounceCount == 1 ? 0.17 : 0.09;
+            this.velocityY = Math.min(0.20, Math.max(0.055, -incomingVerticalSpeed * 0.30));
             this.velocityX *= 0.58;
             this.velocityZ *= 0.58;
             this.onGround = false;
         } else if (this.onGround) {
-            this.velocityX *= 0.72;
-            this.velocityZ *= 0.72;
+            this.velocityX *= 0.68;
+            this.velocityZ *= 0.68;
+            this.spinX *= 0.72f;
+            this.spinY *= 0.72f;
+            this.spinZ *= 0.72f;
+            if (Math.abs(this.velocityX) < 0.008) this.velocityX = 0.0;
+            if (Math.abs(this.velocityZ) < 0.008) this.velocityZ = 0.0;
         }
 
         this.rotationX += this.spinX;
