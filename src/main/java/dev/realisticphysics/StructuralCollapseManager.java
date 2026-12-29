@@ -57,12 +57,21 @@ public final class StructuralCollapseManager {
     public static void register() {
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerWorld serverWorld) {
-                // Check all six sides: breaking a side brace can matter just as
-                // much as removing the block below a gravity-bearing component.
+                // A neighboring structural block is a candidate only when
+                // the removed block actually supported it at their shared face.
+                // Adjacency alone must not trigger a collapse check.
                 for (Direction direction : Direction.values()) {
                     BlockPos neighbor = pos.offset(direction);
-                    if (isChunkLoaded(serverWorld, neighbor)
-                            && serverWorld.getBlockState(neighbor).isIn(STRUCTURAL_BLOCKS)) {
+                    if (!isChunkLoaded(serverWorld, neighbor)) {
+                        continue;
+                    }
+
+                    BlockState neighborState = serverWorld.getBlockState(neighbor);
+                    if (neighborState.isIn(STRUCTURAL_BLOCKS)
+                            && state.isSideSolid(
+                                    serverWorld, pos, direction, SideShapeType.CENTER)
+                            && neighborState.isSideSolid(
+                                    serverWorld, neighbor, direction.getOpposite(), SideShapeType.CENTER)) {
                         enqueue(serverWorld, neighbor, false);
                     }
                 }
@@ -286,6 +295,10 @@ public final class StructuralCollapseManager {
         return !state.isAir()
                 && state.isIn(STRUCTURAL_BLOCKS)
                 && !state.hasBlockEntity()
+                // Do not discard a fluid state (including waterlogged contents)
+                // or turn an unbreakable block into a falling entity.
+                && state.getFluidState().isEmpty()
+                && state.getHardness(world, pos) >= 0.0F
                 && state.isSolidBlock(world, pos)
                 // Falling-block clusters are currently grid-connected rather
                 // than shape-connected. Restrict tagged members to full cubes
