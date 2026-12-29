@@ -9,7 +9,7 @@ The project is being developed in staged milestones. The current work targets th
 ### Block-break fragment milestone
 
 - Creates up to eight independently moving, block-textured 3D cuboid fragments for block-break particle events received by the client world.
-- Gives each fragment independent dimensions, initial velocity, and rotation around all three axes.
+- Gives each fragment independent dimensions, initial velocity, and rotation around all three axes, with tick-delta interpolation for smoother rendering.
 - Uses Minecraft's client particle collision and gravity path, with impact-speed-based bounded bounces.
 - Adds damped wall rebounds and couples horizontal movement to visible ground rolling.
 - Applies ground friction and angular damping so fragments settle instead of spinning forever.
