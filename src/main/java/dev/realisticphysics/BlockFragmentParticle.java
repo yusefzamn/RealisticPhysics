@@ -34,6 +34,9 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     private float rotationX;
     private float rotationY;
     private float rotationZ;
+    private float previousRotationX;
+    private float previousRotationY;
+    private float previousRotationZ;
 
     public BlockFragmentParticle(
             ClientWorld world,
@@ -58,10 +61,16 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         this.rotationX = this.random.nextFloat() * (float) (Math.PI * 2.0);
         this.rotationY = this.random.nextFloat() * (float) (Math.PI * 2.0);
         this.rotationZ = this.random.nextFloat() * (float) (Math.PI * 2.0);
+        this.previousRotationX = this.rotationX;
+        this.previousRotationY = this.rotationY;
+        this.previousRotationZ = this.rotationZ;
     }
 
     @Override
     public void tick() {
+        this.previousRotationX = this.rotationX;
+        this.previousRotationY = this.rotationY;
+        this.previousRotationZ = this.rotationZ;
         boolean wasOnGround = this.onGround;
         double incomingX = this.velocityX;
         double incomingY = this.velocityY;
@@ -125,9 +134,12 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         float py = (float) (this.prevPosY + (this.y - this.prevPosY) * tickDelta - cameraPos.y);
         float pz = (float) (this.prevPosZ + (this.z - this.prevPosZ) * tickDelta - cameraPos.z);
 
-        float cX = (float) Math.cos(this.rotationX), sX = (float) Math.sin(this.rotationX);
-        float cY = (float) Math.cos(this.rotationY), sY = (float) Math.sin(this.rotationY);
-        float cZ = (float) Math.cos(this.rotationZ), sZ = (float) Math.sin(this.rotationZ);
+        float renderRotationX = this.previousRotationX + (this.rotationX - this.previousRotationX) * tickDelta;
+        float renderRotationY = this.previousRotationY + (this.rotationY - this.previousRotationY) * tickDelta;
+        float renderRotationZ = this.previousRotationZ + (this.rotationZ - this.previousRotationZ) * tickDelta;
+        float cX = (float) Math.cos(renderRotationX), sX = (float) Math.sin(renderRotationX);
+        float cY = (float) Math.cos(renderRotationY), sY = (float) Math.sin(renderRotationY);
+        float cZ = (float) Math.cos(renderRotationZ), sZ = (float) Math.sin(renderRotationZ);
 
         setPoint(0, -halfX, -halfY, -halfZ, px, py, pz, cX, sX, cY, sY, cZ, sZ);
         setPoint(1,  halfX, -halfY, -halfZ, px, py, pz, cX, sX, cY, sY, cZ, sZ);
