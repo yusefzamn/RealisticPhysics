@@ -27,6 +27,9 @@ public final class FluidCurrentManager {
     private static final double CURRENT_SCALE = 0.20;
     private static final double MAX_IMPULSE = 0.004;
     private static final int MAX_AFFECTED_ENTITIES_PER_WORLD_TICK = 24;
+    // World END_TICK callbacks run on the server thread; reuse this tiny set
+    // rather than allocating a new HashSet every water-update interval.
+    private static final Set<Integer> PROCESSED_ENTITY_IDS = new HashSet<>();
 
     private FluidCurrentManager() {
     }
@@ -41,7 +44,7 @@ public final class FluidCurrentManager {
             return;
         }
 
-        Set<Integer> processedEntityIds = new HashSet<>();
+        PROCESSED_ENTITY_IDS.clear();
         int affected = 0;
 
         for (var player : world.getPlayers()) {
@@ -50,7 +53,7 @@ public final class FluidCurrentManager {
             for (ItemEntity item : world.getEntitiesByClass(
                     ItemEntity.class, area, entity -> entity.getFluidHeight(FluidTags.WATER) > 0.0
             )) {
-                if (processedEntityIds.add(item.getId())) {
+                if (PROCESSED_ENTITY_IDS.add(item.getId())) {
                     applyCurrent(world, item);
                     if (++affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
                         return;
@@ -61,7 +64,7 @@ public final class FluidCurrentManager {
             for (FallingBlockEntity debris : world.getEntitiesByClass(
                     FallingBlockEntity.class, area, entity -> entity.getFluidHeight(FluidTags.WATER) > 0.0
             )) {
-                if (processedEntityIds.add(debris.getId())) {
+                if (PROCESSED_ENTITY_IDS.add(debris.getId())) {
                     applyCurrent(world, debris);
                     if (++affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
                         return;
