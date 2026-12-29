@@ -107,7 +107,7 @@ public final class LeavesPhysicsManager {
 
     private static final class ScanTask {
         private final BlockPos center;
-        private final int delay = INITIAL_DELAY_TICKS;
+        private int delay = INITIAL_DELAY_TICKS;
         private final int side = SCAN_RADIUS * 2 + 1;
         private final int total = side * side * side;
         private int cursor;
