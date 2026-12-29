@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.SideShapeType;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -30,7 +31,9 @@ import net.minecraft.world.World;
  * Only blocks explicitly added to structural_blocks participate. A bounded
  * six-direction scan finds their connected component. A component is kept in
  * place if any member has a matching full-square face against a non-tagged
- * block; this treats ordinary terrain and walls as anchors. Components that
+ * block when both facing sides provide Minecraft's CENTER support shape;
+ * this recognizes common partial supports without treating every touching
+ * decorative shape as a structural anchor. Components that
  * exceed the scan limit, or contain block entities/non-solid members, are
  * left untouched rather than partially collapsed.
  */
@@ -255,11 +258,15 @@ public final class StructuralCollapseManager {
                     continue;
                 }
 
-                // A non-structural full face touching a full face of a member
-                // acts as an anchor. Partial faces intentionally do not.
-                if (currentState.isSideSolidFullSquare(world, current, direction)
-                        && neighborState.isSideSolidFullSquare(
-                                world, neighborPos, direction.getOpposite())) {
+                // Use Minecraft's side-support semantics instead of requiring
+                // a full cube face. CENTER recognizes partial faces (for
+                // example, many slab/stair support configurations) only when
+                // both blocks provide support at the shared face's center.
+                // This deliberately favors preserving a structure over a
+                // speculative collapse from a tiny decorative contact.
+                if (currentState.isSideSolid(world, current, direction, SideShapeType.CENTER)
+                        && neighborState.isSideSolid(
+                                world, neighborPos, direction.getOpposite(), SideShapeType.CENTER)) {
                     anchored = true;
                 }
             }
@@ -280,7 +287,12 @@ public final class StructuralCollapseManager {
         return !state.isAir()
                 && state.isIn(STRUCTURAL_BLOCKS)
                 && !state.hasBlockEntity()
-                && state.isSolidBlock(world, pos);
+                && state.isSolidBlock(world, pos)
+                // Falling-block clusters are currently grid-connected rather
+                // than shape-connected. Restrict tagged members to full cubes
+                // so slabs, stairs, fences, panes and walls cannot be joined
+                // across empty space and then dropped as a false component.
+                && state.isFullCube(world, pos);
     }
 
     private static long squaredDistance(BlockPos first, BlockPos second) {
