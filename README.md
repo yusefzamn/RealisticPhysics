@@ -11,14 +11,15 @@ The project is being developed in staged milestones. The current work targets th
 - Creates up to eight independently moving, block-textured 3D cuboid fragments for a locally broken block.
 - Gives each fragment independent dimensions, initial velocity, and rotation around all three axes.
 - Uses Minecraft's client particle collision and gravity path, with impact-speed-based bounded bounces.
+- Adds damped wall rebounds and couples horizontal movement to visible ground rolling.
 - Applies ground friction and angular damping so fragments settle instead of spinning forever.
-- Adds a small block-textured dust burst and a quiet secondary break-sound layer.
+- Adds a small block-textured dust burst while relying on Minecraft's original break sound to avoid audio duplication.
 - Caps the effect at 48 fragments and 24 dust particles per client tick.
 - Renders the fragments in Minecraft's terrain particle batch; no server entities are spawned and block drops are unchanged.
 
 ### Known limitations
 
-This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry. Structural collapse, falling trees, and fluid simulation are separate later milestones.
+This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall rebounds and rolling are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. Structural collapse, falling trees, and fluid simulation are separate later milestones.
 
 ## Performance principles
 
