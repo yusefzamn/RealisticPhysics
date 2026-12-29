@@ -73,7 +73,8 @@ Richer structural behavior, debris-to-block interactions, broader fluid interact
 - Structural discovery is bounded by component size, scan radius, queue size and per-tick work.
 - Water-current checks run once every four world ticks, only around players, and are capped at 24 candidate entities per world update.
 - Falling-block entities use vanilla movement and collision rather than a custom server-side rigid-body engine.
-- Fragment geometry uses fixed-size per-particle buffers rather than allocating vertex arrays every frame.
+- Fragment geometry uses one flat, fixed-size vertex-position buffer per particle; it does not allocate vertex arrays during rendering.
+- The water-current pass reuses a small entity-ID set on the server thread instead of allocating a new set on every update interval.
 
 ## Target
 
