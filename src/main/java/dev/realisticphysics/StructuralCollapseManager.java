@@ -16,10 +16,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.SideShapeType;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -28,20 +25,15 @@ import net.minecraft.world.World;
 /**
  * Conservative, server-authoritative support-loss handling.
  *
- * Only blocks explicitly added to structural_blocks participate. A bounded
- * six-direction scan finds their connected component. A component is kept in
- * place if any member touches a non-tagged block and both facing sides satisfy
- * Minecraft's CENTER side-support test. Structural members must be full cubes
- * because component connectivity is currently grid-based, not shape-based.
+ * All safe, breakable full-cube blocks participate. A bounded six-direction
+ * scan finds their connected component. A component is kept in place if any
+ * member touches a non-eligible block and both facing sides satisfy Minecraft's
+ * CENTER side-support test. Members must be full cubes because connectivity is
+ * currently grid-based, not shape-based.
  * Components that exceed the scan limit or contain unsafe members are left
  * untouched rather than partially collapsed.
  */
 public final class StructuralCollapseManager {
-    public static final TagKey<Block> STRUCTURAL_BLOCKS = TagKey.of(
-            RegistryKeys.BLOCK,
-            Identifier.of(RealisticPhysics.MOD_ID, "structural_blocks")
-    );
-
     private static final int MAX_PENDING_PER_WORLD = 64;
     private static final int MAX_CHECKS_PER_WORLD_TICK = 2;
     private static final int MAX_ACTIVE_FALLING_BLOCKS_NEARBY = 8;
@@ -67,7 +59,7 @@ public final class StructuralCollapseManager {
                     }
 
                     BlockState neighborState = serverWorld.getBlockState(neighbor);
-                    if (neighborState.isIn(STRUCTURAL_BLOCKS)
+                    if (isEligibleStructuralBlock(serverWorld, neighbor, neighborState)
                             && state.isSideSolid(
                                     serverWorld, pos, direction, SideShapeType.CENTER)
                             && neighborState.isSideSolid(
@@ -249,7 +241,7 @@ public final class StructuralCollapseManager {
                         return null;
                     }
                     BlockState outside = world.getBlockState(neighborPos);
-                    if (outside.isIn(STRUCTURAL_BLOCKS)) {
+                    if (isEligibleStructuralBlock(world, neighborPos, outside)) {
                         return null;
                     }
                     continue;
@@ -259,7 +251,7 @@ public final class StructuralCollapseManager {
                     return null;
                 }
                 BlockState neighborState = world.getBlockState(neighborPos);
-                if (neighborState.isIn(STRUCTURAL_BLOCKS)) {
+                if (isEligibleStructuralBlock(world, neighborPos, neighborState)) {
                     if (visited.add(neighborPos.toImmutable())) {
                         frontier.addLast(neighborPos.toImmutable());
                     }
@@ -293,7 +285,6 @@ public final class StructuralCollapseManager {
             BlockState state
     ) {
         return !state.isAir()
-                && state.isIn(STRUCTURAL_BLOCKS)
                 && !state.hasBlockEntity()
                 // Do not discard a fluid state (including waterlogged contents)
                 // or turn an unbreakable block into a falling entity.
