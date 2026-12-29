@@ -44,7 +44,6 @@ public final class StructuralCollapseManager {
     private static final int MAX_CHECKS_PER_WORLD_TICK = 2;
     private static final int MAX_ACTIVE_FALLING_BLOCKS_NEARBY = 8;
     private static final int MAX_COMPONENT_BLOCKS = 32;
-    private static final int MAX_COLLAPSE_BLOCKS_PER_COMPONENT = 32;
     private static final int MAX_COMPONENT_RADIUS = 6;
     private static final double ACTIVE_ENTITY_RADIUS = 16.0;
 
@@ -72,24 +71,17 @@ public final class StructuralCollapseManager {
     }
 
     private static void enqueue(ServerWorld world, BlockPos candidate, boolean confirmedCollapse) {
-        PendingChecks pending = PENDING.get(world.getRegistryKey());
+        PendingChecks pending = PENDING.computeIfAbsent(
+                world.getRegistryKey(),
+                ignored -> new PendingChecks()
+        );
         BlockPos immutablePos = candidate.toImmutable();
 
-        if (pending != null && pending.queued.contains(immutablePos)) {
+        if (pending.queued.contains(immutablePos)) {
             if (confirmedCollapse) {
                 pending.confirmedCollapse.add(immutablePos);
             }
             return;
-        }
-
-        if (pending == null) {
-            if (confirmedCollapse) {
-                pending = new PendingChecks();
-                PENDING.put(world.getRegistryKey(), pending);
-            } else {
-                pending = new PendingChecks();
-                PENDING.put(world.getRegistryKey(), pending);
-            }
         }
 
         if (pending.positions.size() >= MAX_PENDING_PER_WORLD) {
@@ -183,8 +175,7 @@ public final class StructuralCollapseManager {
             }
 
             members.add(current);
-            if (members.size() > MAX_COMPONENT_BLOCKS
-                    || members.size() > MAX_COLLAPSE_BLOCKS_PER_COMPONENT) {
+            if (members.size() > MAX_COMPONENT_BLOCKS) {
                 return null;
             }
 
