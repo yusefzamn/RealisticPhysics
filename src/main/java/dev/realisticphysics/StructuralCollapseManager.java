@@ -58,7 +58,11 @@ public final class StructuralCollapseManager {
                 // Check all six sides: breaking a side brace can matter just as
                 // much as removing the block below a gravity-bearing component.
                 for (Direction direction : Direction.values()) {
-                    enqueue(serverWorld, pos.offset(direction), false);
+                    BlockPos neighbor = pos.offset(direction);
+                    if (isChunkLoaded(serverWorld, neighbor)
+                            && serverWorld.getBlockState(neighbor).isIn(STRUCTURAL_BLOCKS)) {
+                        enqueue(serverWorld, neighbor, false);
+                    }
                 }
             }
         });
