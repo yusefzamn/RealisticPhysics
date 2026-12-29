@@ -4,17 +4,26 @@
   "version": "${version}",
   "name": "Realistic Physics",
   "description": "A performance-conscious physics mod for Minecraft Java Edition 1.21.1.",
-  "authors": ["yusefzamn"],
+  "authors": [
+    "yusefzamn"
+  ],
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.realisticphysics.RealisticPhysics"],
-    "client": ["dev.realisticphysics.RealisticPhysicsClient"]
+    "main": [
+      "dev.realisticphysics.RealisticPhysics"
+    ],
+    "client": [
+      "dev.realisticphysics.RealisticPhysicsClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.16.5",
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "realisticphysics.mixins.json"
+  ]
 }
