@@ -138,7 +138,7 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     }
 
     private void handleWaterContact() {
-        if (this.hasEnteredWater || this.removed) {
+        if (this.hasEnteredWater) {
             return;
         }
         BlockPos fluidPos = BlockPos.ofFloored(this.x, this.y, this.z);
