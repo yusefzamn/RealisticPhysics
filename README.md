@@ -2,27 +2,29 @@
 
 A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
-## Current implementation
+## Development status
 
-- Breaking a block emits 16 small block-textured fragments using the original block state.
-- Fragments use Minecraft's native client particle simulation rather than spawning a full-size falling-block entity.
-- The particle count and spread are deliberately bounded per block break for low-memory devices.
-- The previous full-block falling debris prototype has been removed because it looked unnatural and created unnecessary entities.
+The project is being developed in staged milestones. The current work targets the first milestone: visible block-break fragments.
+
+### Block-break fragment milestone
+
+- Uses the original block state's texture through Minecraft's block-dust particle implementation.
+- Spawns eight independently sized fragments per locally broken solid block.
+- Gives each fragment its own initial velocity and spin.
+- Adds up to two small ground bounces, horizontal damping, and a short fade-out.
+- Keeps fragments client-side; it does not create server entities or alter block drops.
+- Skips air blocks and blocks with empty collision shapes.
+
+### Known limitations
+
+These fragments are still camera-facing particle quads, not fully 3D rigid-body voxel chunks. Their rotation is a visual spin around the camera-facing axis. Full 3D fragment geometry, multi-axis rotation, and more complete contact response remain future work. This milestone does not implement unsupported-block collapse, falling trees, or fluid simulation.
 
 ## Performance principles
 
-- Block-break events are handled on the logical server and sent through Minecraft's particle system.
-- No custom per-particle tick loop or additional physics entities are created.
-- Fragment appearance uses the broken block's own texture.
+- No additional ticking entities are created for block-break visuals.
+- Fragment count and lifetime are bounded.
+- Simulation uses Minecraft's client particle tick and collision path.
 
-## Known limitations
+## Target
 
-This is a lightweight visual-fragment improvement, not yet a rigid-body debris system. Vanilla particles provide their built-in movement and collision behavior, but this version does not implement controllable fragment rotation, convincing rigid-body bouncing/rolling, structural collapse, falling trees, item physics, or fluid simulation. Those require a dedicated client-side particle/entity renderer and further performance testing.
-
-## Build
-
-The project targets Minecraft 1.21.1, Fabric Loader 0.16.5, Fabric API 0.102.1+1.21.1, Yarn 1.21.1+build.3, and Java 21. Run:
-
-```sh
-gradle build --no-daemon
-```
+Minecraft 1.21.1, Fabric Loader 0.16.5, Fabric API 0.102.1+1.21.1, Yarn 1.21.1+build.3, Java 21.
