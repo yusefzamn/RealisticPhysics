@@ -27,6 +27,40 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
     }
 
     /**
+     * Emits a single capped block-textured puff when a custom fragment hits a
+     * solid surface. This is visual feedback only; it never changes the block.
+     */
+    public static void spawnFragmentImpactDust(
+            ClientWorld world, BlockPos pos,
+            double x, double y, double z,
+            double velocityX, double velocityY, double velocityZ
+    ) {
+        if (dustThisTick >= MAX_DUST_PER_TICK
+                || !world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) {
+            return;
+        }
+
+        BlockState impactState = world.getBlockState(pos);
+        if (impactState.isAir() || !impactState.isSolidBlock(world, pos)) {
+            return;
+        }
+
+        double speedSquared = velocityX * velocityX
+                + velocityY * velocityY + velocityZ * velocityZ;
+        if (speedSquared < 0.0064) {
+            return;
+        }
+
+        BlockStateParticleEffect dust =
+                new BlockStateParticleEffect(ParticleTypes.BLOCK, impactState);
+        world.addParticle(
+                dust, x, y, z,
+                velocityX * 0.08, 0.025, velocityZ * 0.08
+        );
+        dustThisTick++;
+    }
+
+    /**
      * Called from ClientWorld.addBlockBreakParticles so local, remote and
      * server-broadcast block-break effects share one path without double-spawning.
      */
