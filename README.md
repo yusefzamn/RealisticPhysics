@@ -12,6 +12,7 @@ The project is being developed in staged milestones. The block-break fragment mi
 - Gives each fragment independent dimensions, initial velocity, and rotation around all three axes, with tick-delta interpolation for smoother rendering.
 - Uses Minecraft's client particle collision and gravity path, with impact-speed-based bounded bounces.
 - Adds damped wall and ceiling responses when particle movement is clipped by world collision.
+- Emits a small block-textured dust puff at the contacted solid surface after a sufficiently strong wall, ceiling or floor impact. Impact dust shares the existing 24-particle-per-tick budget and never changes the contacted block.
 - Couples horizontal movement to visible ground rolling and applies ground friction based on the slipperiness of the block directly beneath a grounded fragment. This lookup happens only while grounded and does not scan an area.
 - Applies angular damping so fragments settle instead of spinning forever.
 - On first contact with water, damps the fragment's velocity and emits one vanilla splash particle. Each fragment can trigger this at most once, so it does not create a continuous particle stream.
@@ -23,7 +24,7 @@ The project is being developed in staged milestones. The block-break fragment mi
 
 ### Known fragment limitations
 
-This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall and ceiling responses are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. Surface slipperiness is used as a simple sliding-friction approximation. Water contact is detected at the fragment's current block position, so very brief or partial fluid intersections may not trigger the splash; the effect is visual and does not simulate buoyancy or fluid forces. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change.
+This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall and ceiling responses are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. Surface slipperiness is used as a simple sliding-friction approximation. Water contact is detected at the fragment's current block position, so very brief or partial fluid intersections may not trigger the splash; the effect is visual and does not simulate buoyancy or fluid forces. Surface-impact dust is also visual only: fragments do not damage, mine, or change blocks they hit. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change.
 
 ### Opt-in structural support-loss system (phase 2, experimental)
 
