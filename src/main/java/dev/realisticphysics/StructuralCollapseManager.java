@@ -218,6 +218,38 @@ public final class StructuralCollapseManager {
         }
     }
 
+    /**
+     * Convert a small subset of blocks selected for destruction into falling
+     * debris before vanilla processes the affected-block list. This prevents
+     * duplicate item drops: vanilla sees air at those positions and skips them.
+     */
+    public static void beforeExplosion(ServerWorld world, Explosion explosion) {
+        if (!explosion.shouldDestroy()) return;
+        Vec3d center = explosion.getPosition();
+        double power = Math.min(6.0, Math.max(0.0, explosion.getPower()));
+        if (power <= 0.0) return;
+
+        int active = world.getEntitiesByClass(
+                FallingBlockEntity.class,
+                new Box(center.x, center.y, center.z, center.x, center.y, center.z).expand(16.0),
+                entity -> true
+        ).size();
+        int converted = 0;
+        int inspected = 0;
+        for (BlockPos pos : explosion.getAffectedBlocks()) {
+            if (++inspected > 96 || converted >= 10 || active + converted >= MAX_ACTIVE_FALLING_BLOCKS_NEARBY) break;
+            if (inspected % 3 != 1 || !isChunkLoaded(world, pos)) continue;
+            BlockState state = world.getBlockState(pos);
+            if (!isEligibleStructuralBlock(world, pos, state)) continue;
+
+            Vec3d impulse = explosionImpulse(center, pos, power);
+            if (impulse.lengthSquared() <= 0.0001) continue;
+            FallingBlockEntity debris = FallingBlockEntity.spawnFromBlock(world, pos, state);
+            debris.setVelocity(impulse);
+            converted++;
+        }
+    }
+
     /** Called on the server after vanilla has applied an explosion. */
     public static void onExplosion(ServerWorld world, Explosion explosion) {
         Vec3d center = explosion.getPosition();
@@ -231,23 +263,27 @@ public final class StructuralCollapseManager {
                 if (!isChunkLoaded(world, candidate)) continue;
                 BlockState state = world.getBlockState(candidate);
                 if (!isEligibleStructuralBlock(world, candidate, state)) continue;
-                double dx = candidate.getX() + 0.5 - center.x;
-                double dy = candidate.getY() + 0.5 - center.y;
-                double dz = candidate.getZ() + 0.5 - center.z;
-                double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                double radius = Math.max(1.0, power * 2.0);
-                double falloff = Math.max(0.0, 1.0 - distance / radius);
-                if (falloff <= 0.0) continue;
-                double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                double nx = length > 0.001 ? dx / length : 0.0;
-                double ny = length > 0.001 ? dy / length : 0.25;
-                double nz = length > 0.001 ? dz / length : 0.0;
-                double strength = Math.min(MAX_EXPLOSION_IMPULSE, 0.08 + power * 0.035) * falloff;
-                Vec3d impulse = new Vec3d(nx * strength, Math.min(0.28, Math.max(0.04, ny * strength + 0.10 * falloff)), nz * strength);
-                enqueue(world, candidate, false, impulse);
+                Vec3d impulse = explosionImpulse(center, candidate, power);
+                if (impulse.lengthSquared() > 0.0001) enqueue(world, candidate, false, impulse);
             }
         }
         LeavesPhysicsManager.queueExplosionLeaves(world, explosion);
+    }
+
+    private static Vec3d explosionImpulse(Vec3d center, BlockPos pos, double power) {
+        double dx = pos.getX() + 0.5 - center.x;
+        double dy = pos.getY() + 0.5 - center.y;
+        double dz = pos.getZ() + 0.5 - center.z;
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double falloff = Math.max(0.0, 1.0 - distance / Math.max(1.0, power * 2.0));
+        if (falloff <= 0.0) return Vec3d.ZERO;
+        double length = Math.max(0.001, distance);
+        double strength = Math.min(MAX_EXPLOSION_IMPULSE, 0.08 + power * 0.035) * falloff;
+        return new Vec3d(
+                dx / length * strength,
+                Math.min(0.28, Math.max(0.04, dy / length * strength + 0.10 * falloff)),
+                dz / length * strength
+        );
     }
 
     private static Component inspectComponent(ServerWorld world, BlockPos start) {
