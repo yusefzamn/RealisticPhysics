@@ -4,15 +4,16 @@ A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
 ## Development status
 
-The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver. Phase 3 now contains an initial bounded interaction between flowing water and loose debris; it does not replace Minecraft's fluid engine.
+The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver. Phase 3 contains an initial bounded interaction between flowing water and loose debris. Phase 4 improves fragment contact response and surface-dependent sliding; these systems remain unbuilt and untested in-game.
 
 ### Block-break fragment milestone
 
 - Creates up to eight independently moving, block-textured 3D cuboid fragments for block-break particle events received by the client world.
 - Gives each fragment independent dimensions, initial velocity, and rotation around all three axes, with tick-delta interpolation for smoother rendering.
 - Uses Minecraft's client particle collision and gravity path, with impact-speed-based bounded bounces.
-- Adds damped wall rebounds and couples horizontal movement to visible ground rolling.
-- Applies ground friction and angular damping so fragments settle instead of spinning forever.
+- Adds damped wall and ceiling responses when particle movement is clipped by world collision.
+- Couples horizontal movement to visible ground rolling and applies ground friction based on the slipperiness of the block directly beneath a grounded fragment. This lookup happens only while grounded and does not scan an area.
+- Applies angular damping so fragments settle instead of spinning forever.
 - Replaces the vanilla high-count block-break debris burst with eight custom fragments and up to four block-textured dust particles per break, subject to per-tick caps.
 - Keeps Minecraft's original block-break sound and does not add a second sound layer.
 - Caps the effect at 48 fragments and 24 dust particles per client tick.
@@ -21,7 +22,7 @@ The project is being developed in staged milestones. The block-break fragment mi
 
 ### Known fragment limitations
 
-This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall rebounds and rolling are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change.
+This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall and ceiling responses are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. Surface slipperiness is used as a simple sliding-friction approximation. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change.
 
 ### Opt-in structural support-loss system (phase 2, experimental)
 
@@ -66,6 +67,7 @@ Richer structural behavior, debris-to-block interactions, and further performanc
 - No additional ticking entities are created for block-break visuals or water-current effects.
 - Particle count and lifetime are bounded.
 - Fragment simulation uses Minecraft's client particle tick and collision path.
+- Surface-friction lookup occurs only for grounded fragments, with no neighborhood scan.
 - Structural discovery is bounded by component size, scan radius, queue size and per-tick work.
 - Water-current checks run once every four world ticks, only around players, and are capped at 24 candidate entities per world update.
 - Falling-block entities use vanilla movement and collision rather than a custom server-side rigid-body engine.
