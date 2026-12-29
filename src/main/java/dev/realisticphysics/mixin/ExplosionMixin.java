@@ -15,6 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ExplosionMixin {
     @Shadow @Final private World world;
 
+    @Inject(method = "affectWorld", at = @At("HEAD"))
+    private void realisticphysics$captureExplosionDebris(boolean particles, CallbackInfo ci) {
+        if (world instanceof ServerWorld serverWorld) {
+            StructuralCollapseManager.beforeExplosion(serverWorld, (Explosion) (Object) this);
+        }
+    }
+
     @Inject(method = "affectWorld", at = @At("TAIL"))
     private void realisticphysics$processExplosionDebris(boolean particles, CallbackInfo ci) {
         if (world instanceof ServerWorld serverWorld) {
