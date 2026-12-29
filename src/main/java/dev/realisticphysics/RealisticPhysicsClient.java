@@ -29,11 +29,15 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
 
                 client.particleManager.addParticle(new BlockFragmentParticle(
                         world, x, y, z, vx, vy, vz, state, pos,
-                        0.42f + random.nextFloat() * 0.48f,
-                        (random.nextFloat() - 0.5f) * 0.34f
+                        0.07f + random.nextFloat() * 0.11f,
+                        0.07f + random.nextFloat() * 0.11f,
+                        0.07f + random.nextFloat() * 0.11f,
+                        (random.nextFloat() - 0.5f) * 0.38f,
+                        (random.nextFloat() - 0.5f) * 0.38f,
+                        (random.nextFloat() - 0.5f) * 0.38f
                 ));
             }
         });
-        RealisticPhysics.LOGGER.info("Client block-fragment physics initialized.");
+        RealisticPhysics.LOGGER.info("Client 3D block-fragment physics initialized.");
     }
 }
