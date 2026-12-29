@@ -25,7 +25,7 @@ This is a visual fragment system with simplified collision, not a full rigid-bod
 
 ### Opt-in structural support-loss system (phase 2, experimental)
 
-- A successful server-side player block break queues all six adjacent positions for a support check. This includes side-neighbor checks, not just the block directly above the removed block.
+- After a successful server-side player block break, the mod checks the six adjacent positions but queues only loaded neighbors already tagged as structural blocks. This includes side-neighbor checks, not just the block directly above the removed block, and avoids filling the work queue with ordinary blocks.
 - For each eligible seed, the server performs a bounded six-direction search through the connected component of blocks explicitly tagged as `realisticphysics:structural_blocks`.
 - If any member of that component touches a non-tagged block through matching full-square faces, the component is treated as anchored and is left in place. This allows ordinary solid terrain and walls to act as anchors.
 - If the component has no such anchor, all discovered members are queued for individual vanilla falling-block conversion. The blocks are not combined into one rigid cluster.
