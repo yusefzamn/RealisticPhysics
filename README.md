@@ -49,9 +49,9 @@ The trigger currently covers successful player block breaks only, and only when 
 
 - Minecraft continues to own water propagation, source/flowing states, scheduled fluid ticks, collision and the standard fluid-current response. The mod does not run a second fluid-spread simulation or rewrite water block states.
 - Every four world ticks, the server checks only a 12-block area around each player for item entities and falling-block debris that are currently submerged in water.
-- A small extra horizontal impulse is derived from the local `FluidState.getVelocity` vector and applied to those loose objects, so flowing water can influence dropped items and falling debris more noticeably.
-- The pass is capped at 24 candidate entities per world update, deduplicates entities seen by multiple players, and creates no new entities or persistent per-entity state.
-- Still water produces no additional impulse when its flow vector is effectively zero.
+- A very small extra horizontal impulse is derived from the local `FluidState.getVelocity` vector and applied to those loose objects. The effect samples the entity's body block and, if needed, its feet block so partially submerged objects are less likely to miss the water-current sample.
+- The extra impulse is capped at 0.004 per update and is applied only once every four world ticks. The pass is capped at 24 candidate entities per world update, deduplicates entities seen by multiple players, and creates no new entities or persistent per-entity state.
+- Still water produces no additional impulse when its flow vector is effectively zero. Vanilla current and drag remain active, so this is only a subtle extra response rather than a replacement for Minecraft's fluid physics.
 
 #### Water-system limitations
 
