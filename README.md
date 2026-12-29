@@ -8,23 +8,24 @@ The project is being developed in staged milestones. The current work targets th
 
 ### Block-break fragment milestone
 
-- Creates eight independently moving, block-textured 3D cuboid fragments for a locally broken solid block.
-- Uses the original block's particle texture from Minecraft's baked block model.
+- Creates up to eight independently moving, block-textured 3D cuboid fragments for a locally broken block.
 - Gives each fragment independent dimensions, initial velocity, and rotation around all three axes.
-- Uses client-side gravity and block collision, with up to two bounded ground bounces, horizontal damping, and fade-out.
+- Uses Minecraft's client particle collision and gravity path, with impact-speed-based bounded bounces.
+- Applies ground friction and angular damping so fragments settle instead of spinning forever.
+- Adds a small block-textured dust burst and a quiet secondary break-sound layer.
+- Caps the effect at 48 fragments and 24 dust particles per client tick.
 - Renders the fragments in Minecraft's terrain particle batch; no server entities are spawned and block drops are unchanged.
-- Reuses per-fragment geometry buffers to avoid allocating vertex arrays every render frame.
 
 ### Known limitations
 
-This is the first visual-fragment milestone, not a complete rigid-body solver. Fragments are small cuboids with simplified collision response; they do not yet exchange momentum with one another, fracture into secondary pieces, or reproduce material-specific strength. Structural collapse, falling trees, and fluid simulation are separate later milestones.
+This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry. Structural collapse, falling trees, and fluid simulation are separate later milestones.
 
 ## Performance principles
 
 - No additional ticking entities are created for block-break visuals.
-- Fragment count and lifetime are bounded.
+- Particle count and lifetime are bounded.
 - Simulation uses Minecraft's client particle tick and collision path.
-- Fragment geometry is generated with fixed-size per-particle buffers.
+- Fragment geometry uses fixed-size per-particle buffers rather than allocating vertex arrays every frame.
 
 ## Target
 
