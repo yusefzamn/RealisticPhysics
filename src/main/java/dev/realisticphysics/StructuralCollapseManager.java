@@ -39,6 +39,7 @@ public final class StructuralCollapseManager {
     private static final int MAX_PENDING_PER_WORLD = 64;
     private static final int MAX_CHECKS_PER_WORLD_TICK = 2;
     private static final int MAX_ACTIVE_FALLING_BLOCKS_NEARBY = 8;
+    private static final int MAX_CHAIN_DEPTH = 16;
     private static final double ACTIVE_ENTITY_RADIUS = 16.0;
 
     private static final Map<RegistryKey<World>, PendingChecks> PENDING = new HashMap<>();
@@ -49,7 +50,7 @@ public final class StructuralCollapseManager {
     public static void register() {
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerWorld serverWorld) {
-                enqueue(serverWorld, pos.up());
+                enqueue(serverWorld, pos.up(), 0);
             }
         });
 
@@ -57,7 +58,8 @@ public final class StructuralCollapseManager {
         RealisticPhysics.LOGGER.info("Opt-in structural support checks initialized.");
     }
 
-    private static void enqueue(ServerWorld world, BlockPos candidate) {
+    private static void enqueue(ServerWorld world, BlockPos candidate, int depth) {
+        if (depth > MAX_CHAIN_DEPTH) return;
         PendingChecks pending = PENDING.computeIfAbsent(
                 world.getRegistryKey(),
                 ignored -> new PendingChecks()
@@ -69,7 +71,7 @@ public final class StructuralCollapseManager {
         }
 
         if (pending.queued.add(immutablePos)) {
-            pending.positions.addLast(immutablePos);
+            pending.positions.addLast(new QueuedCheck(immutablePos, depth));
         }
     }
 
@@ -82,7 +84,8 @@ public final class StructuralCollapseManager {
 
         int checks = 0;
         while (checks < MAX_CHECKS_PER_WORLD_TICK && !pending.positions.isEmpty()) {
-            BlockPos pos = pending.positions.removeFirst();
+            QueuedCheck queued = pending.positions.removeFirst();
+            BlockPos pos = queued.pos();
             pending.queued.remove(pos);
             checks++;
 
@@ -107,7 +110,7 @@ public final class StructuralCollapseManager {
 
             if (activeFallingBlocks >= MAX_ACTIVE_FALLING_BLOCKS_NEARBY) {
                 // Keep the candidate queued; it can proceed when nearby entities settle.
-                enqueue(world, pos);
+                enqueue(world, pos, queued.depth());
                 continue;
             }
 
@@ -116,7 +119,7 @@ public final class StructuralCollapseManager {
 
             // Check the block immediately above after this block has been removed.
             // This creates a bounded vertical chain instead of scanning whole structures.
-            enqueue(world, pos.up());
+            enqueue(world, pos.up(), queued.depth() + 1);
         }
 
         if (pending.positions.isEmpty()) {
@@ -130,8 +133,11 @@ public final class StructuralCollapseManager {
         return supportState.isSideSolidFullSquare(world, supportPos, Direction.UP);
     }
 
+    private record QueuedCheck(BlockPos pos, int depth) {
+    }
+
     private static final class PendingChecks {
-        private final ArrayDeque<BlockPos> positions = new ArrayDeque<>();
+        private final ArrayDeque<QueuedCheck> positions = new ArrayDeque<>();
         private final Set<BlockPos> queued = new HashSet<>();
     }
 }
