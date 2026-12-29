@@ -3,7 +3,6 @@ package dev.realisticphysics;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.particle.BlockDustParticle;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
@@ -107,11 +106,10 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         setPoint(7, -halfX,  halfY,  halfZ, px, py, pz, cX, sX, cY, sY, cZ, sZ);
 
         int light = this.getBrightness(tickDelta);
-        int overlay = OverlayTexture.DEFAULT_UV;
         for (int face = 0; face < FACES.length; face++) {
             float[] normal = NORMALS[face];
             emitFace(vertices, FACES[face], normal[0], normal[1], normal[2],
-                    cX, sX, cY, sY, cZ, sZ, light, overlay);
+                    cX, sX, cY, sY, cZ, sZ, light);
         }
     }
 
@@ -132,15 +130,15 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     private void emitFace(
             VertexConsumer vertices, int[] face, float nx, float ny, float nz,
             float cX, float sX, float cY, float sY, float cZ, float sZ,
-            int light, int overlay
+            int light
     ) {
         float ny1 = ny * cX - nz * sX;
         float nz1 = ny * sX + nz * cX;
         float nx2 = nx * cY + nz1 * sY;
         float nz2 = -nx * sY + nz1 * cY;
-        float normalX = nx2 * cZ - ny1 * sZ;
         float normalY = nx2 * sZ + ny1 * cZ;
-        float normalZ = nz2 + 0.0f;
+        float shade = 0.58f + Math.max(0.0f, normalY) * 0.42f;
+        float particleAlpha = this.alpha;
 
         float minU = this.getMinU(), maxU = this.getMaxU();
         float minV = this.getMinV(), maxV = this.getMaxV();
@@ -148,8 +146,11 @@ public final class BlockFragmentParticle extends BlockDustParticle {
             float[] point = this.renderPoints[face[i]];
             float u = (i == 0 || i == 3) ? minU : maxU;
             float v = i < 2 ? maxV : minV;
-            vertices.vertex(point[0], point[1], point[2], 0xFFFFFFFF,
-                    u, v, overlay, light, normalX, normalY, normalZ);
+            vertices.vertex(point[0], point[1], point[2])
+                    .color(shade, shade, shade, particleAlpha)
+                    .texture(u, v)
+                    .light(light)
+                    .next();
         }
     }
 }
