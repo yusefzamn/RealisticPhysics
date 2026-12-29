@@ -26,15 +26,15 @@ This is a visual fragment system with simplified collision, not a full rigid-bod
 
 ### Opt-in support-loss falling blocks (phase 2 foundation)
 
-- A successful server-side player block break queues only the block directly above the removed block for a later support check.
+- A successful server-side player block break queues the block directly above the removed block for a later support check. If an opted-in block falls, the block directly above it is checked next, allowing a vertical collapse chain.
 - Checks run on the logical server at the end of the world tick; the server owns the block removal, falling entity, landing and client synchronization.
 - Only blocks explicitly added to the `realisticphysics:structural_blocks` block tag are eligible. The bundled tag is intentionally empty, so existing builds and player structures are unaffected by default.
-- Eligible blocks must be solid, must not contain a block entity, and must have no full-square support face from any of their six neighboring blocks. This keeps blocks attached to walls or ceilings from being treated as unsupported merely because the block below is absent.
+- Eligible blocks must be solid, must not contain a block entity, and must lack a full-square support face directly below. Horizontal and ceiling attachment are not modeled as structural braces; only deliberately tagged gravity-bearing blocks should be opted in.
 - Uses vanilla `FallingBlockEntity.spawnFromBlock` for movement and landing rather than a custom client-side simulation.
-- Work is bounded to 64 queued positions per world, two checks per world tick, and eight nearby active falling-block entities.
+- Work is bounded to 64 queued positions per world, two checks per world tick, eight nearby active falling-block entities, and a maximum vertical chain depth of 16 blocks per initial break.
 - To opt a block in, a datapack can add its block ID to `data/realisticphysics/tags/block/structural_blocks.json` with `replace: false`.
 
-This is deliberately a conservative support-loss feature, not a general building-strength or load-bearing solver. It does not scan whole structures, propagate chain collapses, or move blocks with block entities. Vanilla support-sensitive blocks (such as torches and rails) continue to use their own normal neighbor-update behavior. The system is currently limited to the block immediately above a player-broken block; explosions, pistons, world edits and other block changes are not hooked yet.
+This is deliberately a conservative vertical support-loss feature, not a general building-strength or load-bearing solver. It propagates only upward through a vertical column of explicitly tagged blocks; it does not scan whole structures, calculate beams or load distribution, or move blocks with block entities. Since horizontal braces are not simulated, do not add ordinary building blocks to the tag unless their intended behavior is gravity-driven. Vanilla support-sensitive blocks (such as torches and rails) continue to use their own normal neighbor-update behavior. The trigger is currently limited to successful player block breaks; explosions, pistons, world edits and other block changes are not hooked yet.
 
 ## Performance principles
 
