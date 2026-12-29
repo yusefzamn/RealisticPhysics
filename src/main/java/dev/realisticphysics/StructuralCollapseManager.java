@@ -30,12 +30,11 @@ import net.minecraft.world.World;
  *
  * Only blocks explicitly added to structural_blocks participate. A bounded
  * six-direction scan finds their connected component. A component is kept in
- * place if any member has a matching full-square face against a non-tagged
- * block when both facing sides provide Minecraft's CENTER support shape;
- * this recognizes common partial supports without treating every touching
- * decorative shape as a structural anchor. Components that
- * exceed the scan limit, or contain block entities/non-solid members, are
- * left untouched rather than partially collapsed.
+ * place if any member touches a non-tagged block and both facing sides satisfy
+ * Minecraft's CENTER side-support test. Structural members must be full cubes
+ * because component connectivity is currently grid-based, not shape-based.
+ * Components that exceed the scan limit or contain unsafe members are left
+ * untouched rather than partially collapsed.
  */
 public final class StructuralCollapseManager {
     public static final TagKey<Block> STRUCTURAL_BLOCKS = TagKey.of(
