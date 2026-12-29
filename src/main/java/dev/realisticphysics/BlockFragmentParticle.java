@@ -146,16 +146,6 @@ public final class BlockFragmentParticle extends BlockDustParticle {
                 MIN_GROUND_FRICTION, MAX_GROUND_FRICTION);
     }
 
-    private float getGroundFriction() {
-        BlockPos below = BlockPos.ofFloored(this.x, this.y - 0.05, this.z);
-        if (!this.world.isChunkLoaded(below.getX() >> 4, below.getZ() >> 4)) {
-            return DEFAULT_GROUND_FRICTION;
-        }
-        float slipperiness = this.world.getBlockState(below).getBlock().getSlipperiness();
-        return clamp(DEFAULT_GROUND_FRICTION * (slipperiness / 0.6f),
-                MIN_GROUND_FRICTION, MAX_GROUND_FRICTION);
-    }
-
     private static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
     }
