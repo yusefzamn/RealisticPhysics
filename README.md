@@ -21,7 +21,20 @@ The project is being developed in staged milestones. The current work targets th
 
 ### Known limitations
 
-This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall rebounds and rolling are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change. Structural collapse, falling trees, and fluid simulation are separate later milestones.
+This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall rebounds and rolling are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change. General structural collapse, falling trees, and fluid simulation are separate later milestones.
+
+
+### Opt-in support-loss falling blocks (phase 2 foundation)
+
+- A successful server-side player block break queues only the block directly above the removed block for a later support check.
+- Checks run on the logical server at the end of the world tick; the server owns the block removal, falling entity, landing and client synchronization.
+- Only blocks explicitly added to the `realisticphysics:structural_blocks` block tag are eligible. The bundled tag is intentionally empty, so existing builds and player structures are unaffected by default.
+- Eligible blocks must be solid, must not contain a block entity, and must lose a full-square upward support face beneath them.
+- Uses vanilla `FallingBlockEntity.spawnFromBlock` for movement and landing rather than a custom client-side simulation.
+- Work is bounded to 64 queued positions per world, two checks per world tick, and eight nearby active falling-block entities.
+- To opt a block in, a datapack can add its block ID to `data/realisticphysics/tags/block/structural_blocks.json` with `replace: false`.
+
+This is deliberately a conservative support-loss feature, not a general building-strength or load-bearing solver. It does not scan whole structures, propagate chain collapses, or move blocks with block entities. Vanilla support-sensitive blocks (such as torches and rails) continue to use their own normal neighbor-update behavior. The system is currently limited to the block immediately above a player-broken block; explosions, pistons, world edits and other block changes are not hooked yet.
 
 ## Performance principles
 
