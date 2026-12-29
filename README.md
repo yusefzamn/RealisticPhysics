@@ -4,7 +4,7 @@ A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
 ## Development status
 
-The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect; phase 2 is now adding conservative, opt-in server-side support-loss behavior.
+The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect. Phase 2 is an experimental, conservative, opt-in structural support-loss system; it is not a general-purpose building physics solver.
 
 ### Block-break fragment milestone
 
@@ -19,28 +19,40 @@ The project is being developed in staged milestones. The block-break fragment mi
 - Hooks Minecraft 1.21.1's `ClientWorld.addBlockBreakParticles` method and replaces its vanilla debris burst; no separate player-mining callback is registered.
 - Renders the fragments in Minecraft's terrain particle batch; no server entities are spawned and block drops are unchanged.
 
-### Known limitations
+### Known fragment limitations
 
-This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall rebounds and rolling are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change. General structural collapse, falling trees, and fluid simulation are separate later milestones.
+This is a visual fragment system with simplified collision, not a full rigid-body solver. Fragments do not exchange momentum with one another, fracture into secondary pieces, or simulate material strength. The cuboid collision bounds do not rotate with the visual geometry; wall rebounds and rolling are approximations layered over Minecraft's axis-aligned particle collision, not a rigid-body contact solver. The hook only covers block breaks that pass through Minecraft's client-world break-particle method; it is not a universal observer for every possible block-state change.
 
+### Opt-in structural support-loss system (phase 2, experimental)
 
-### Opt-in support-loss falling blocks (phase 2 foundation)
+- A successful server-side player block break queues all six adjacent positions for a support check. This includes side-neighbor checks, not just the block directly above the removed block.
+- For each eligible seed, the server performs a bounded six-direction search through the connected component of blocks explicitly tagged as `realisticphysics:structural_blocks`.
+- If any member of that component touches a non-tagged block through matching full-square faces, the component is treated as anchored and is left in place. This allows ordinary solid terrain and walls to act as anchors.
+- If the component has no such anchor, all discovered members are queued for individual vanilla falling-block conversion. The blocks are not combined into one rigid cluster.
+- Components larger than 32 tagged blocks, components extending beyond the six-block scan radius, and components containing block entities or non-solid members are rejected conservatively; the mod does not partially collapse an ambiguous component.
+- Only blocks explicitly added to the tag are eligible. The bundled tag is intentionally empty, so normal builds and player structures are unaffected by default.
+- Vanilla handles falling movement, collision, landing and client synchronization. A maximum of eight nearby active falling-block entities is allowed; additional confirmed blocks wait in the bounded queue.
+- Work is bounded to 64 queued positions per world and two queue checks per world tick. Pending checks are cleared when a world unloads.
 
-- A successful server-side player block break queues the block directly above the removed block for a later support check. If an opted-in block falls, the block directly above it is checked next, allowing a vertical collapse chain.
-- Checks run on the logical server at the end of the world tick; the server owns the block removal, falling entity, landing and client synchronization.
-- Only blocks explicitly added to the `realisticphysics:structural_blocks` block tag are eligible. The bundled tag is intentionally empty, so existing builds and player structures are unaffected by default.
-- Eligible blocks must be solid, must not contain a block entity, and must lack a full-square support face directly below. Horizontal and ceiling attachment are not modeled as structural braces; only deliberately tagged gravity-bearing blocks should be opted in.
-- Uses vanilla `FallingBlockEntity.spawnFromBlock` for movement and landing rather than a custom client-side simulation.
-- Work is bounded to 64 queued positions per world, two checks per world tick, eight nearby active falling-block entities, and a maximum vertical chain depth of 16 blocks per initial break. Pending checks are cleared when a world unloads.
-- To opt a block in, a datapack can add its block ID to `data/realisticphysics/tags/block/structural_blocks.json` with `replace: false`.
+To opt a block in, a datapack can add its block ID to `data/realisticphysics/tags/block/structural_blocks.json` with `replace: false`.
 
-This is deliberately a conservative vertical support-loss feature, not a general building-strength or load-bearing solver. It propagates only upward through a vertical column of explicitly tagged blocks; it does not scan whole structures, calculate beams or load distribution, or move blocks with block entities. Since horizontal braces are not simulated, do not add ordinary building blocks to the tag unless their intended behavior is gravity-driven. Vanilla support-sensitive blocks (such as torches and rails) continue to use their own normal neighbor-update behavior. The trigger is currently limited to successful player block breaks; explosions, pistons, world edits and other block changes are not hooked yet.
+#### Structural-system limitations and safety notes
+
+This is a small connected-component/anchor heuristic, not a structural-strength simulation. It does not calculate load distribution, beams, stress, material strength, or realistic break propagation. A full-square contact with any non-tagged block counts as an anchor, including side and ceiling contact; partial faces do not count. This can preserve a component that a real structure might fail, and partial-shape support may be approximated conservatively. The falling blocks are spawned individually, so they do not preserve rigid connections while falling.
+
+The trigger currently covers successful player block breaks only. Explosions, pistons, commands, world edits and other block changes are not hooked. Do not tag ordinary building blocks indiscriminately: only opt in blocks whose intended behavior is compatible with this experimental gravity/collapse model. Vanilla support-sensitive blocks (such as torches and rails) continue to use their own normal neighbor-update behavior.
+
+### Later milestones
+
+Water/fluid simulation, richer structural behavior, debris-to-block interactions, and further performance controls are not implemented yet.
 
 ## Performance principles
 
 - No additional ticking entities are created for block-break visuals.
 - Particle count and lifetime are bounded.
-- Simulation uses Minecraft's client particle tick and collision path.
+- Fragment simulation uses Minecraft's client particle tick and collision path.
+- Structural discovery is bounded by component size, scan radius, queue size and per-tick work.
+- Falling-block entities use vanilla movement and collision rather than a custom server-side rigid-body engine.
 - Fragment geometry uses fixed-size per-particle buffers rather than allocating vertex arrays every frame.
 
 ## Target
