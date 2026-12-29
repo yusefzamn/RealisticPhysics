@@ -14,6 +14,9 @@ import net.minecraft.util.math.Vec3d;
  */
 public final class BlockFragmentParticle extends BlockDustParticle {
     private static final int MAX_BOUNCES = 2;
+    private static final float DEFAULT_GROUND_FRICTION = 0.72f;
+    private static final float MIN_GROUND_FRICTION = 0.55f;
+    private static final float MAX_GROUND_FRICTION = 0.92f;
     private static final int[][] FACES = {
             {0, 3, 2, 1}, {5, 6, 7, 4}, {4, 7, 3, 0},
             {1, 2, 6, 5}, {3, 7, 6, 2}, {4, 0, 1, 5}
@@ -77,15 +80,21 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         double incomingZ = this.velocityZ;
         super.tick();
 
-        // Particle.move clips blocked horizontal motion. A sharp loss of displacement
-        // therefore indicates a wall/edge impact; use a small damped rebound.
+        // Particle.move clips blocked motion. A sharp loss of displacement
+        // indicates contact; use a small damped response instead of a rigid solver.
         double movedX = this.x - this.prevPosX;
+        double movedY = this.y - this.prevPosY;
         double movedZ = this.z - this.prevPosZ;
         if (Math.abs(incomingX) > 0.035 && Math.abs(movedX) < Math.abs(incomingX) * 0.35) {
             this.velocityX = -incomingX * 0.18;
         }
         if (Math.abs(incomingZ) > 0.035 && Math.abs(movedZ) < Math.abs(incomingZ) * 0.35) {
             this.velocityZ = -incomingZ * 0.18;
+        }
+        // A ceiling impact is handled separately from the floor bounce so a
+        // fragment cannot retain upward velocity after its movement was clipped.
+        if (incomingY > 0.045 && movedY < incomingY * 0.35) {
+            this.velocityY = -incomingY * 0.12;
         }
 
         if (!wasOnGround && this.onGround && incomingY < -0.12
@@ -96,12 +105,13 @@ public final class BlockFragmentParticle extends BlockDustParticle {
             this.velocityZ *= 0.58;
             this.onGround = false;
         } else if (this.onGround) {
-            // Couple angular motion to horizontal travel so fragments visibly roll
-            // while sliding, then damp the spin as ground friction removes speed.
+            // Read the block directly below only while grounded. Its slipperiness
+            // controls how quickly fragments slide, without extra world scans.
+            float friction = getGroundFriction();
             this.spinX = clamp(this.spinX * 0.45f + (float) this.velocityZ * 1.8f, -0.22f, 0.22f);
             this.spinZ = clamp(this.spinZ * 0.45f - (float) this.velocityX * 1.8f, -0.22f, 0.22f);
-            this.velocityX *= 0.72;
-            this.velocityZ *= 0.72;
+            this.velocityX *= friction;
+            this.velocityZ *= friction;
             this.spinY *= 0.68f;
 
             if (Math.abs(this.velocityX) < 0.008) this.velocityX = 0.0;
@@ -121,6 +131,16 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         if (this.age > this.maxAge - 8) {
             this.setAlpha(Math.max(0.0f, (this.maxAge - this.age) / 8.0f));
         }
+    }
+
+    private float getGroundFriction() {
+        BlockPos below = BlockPos.ofFloored(this.x, this.y - 0.05, this.z);
+        if (!this.world.isChunkLoaded(below)) {
+            return DEFAULT_GROUND_FRICTION;
+        }
+        float slipperiness = this.world.getBlockState(below).getBlock().getSlipperiness();
+        return clamp(DEFAULT_GROUND_FRICTION * (slipperiness / 0.6f),
+                MIN_GROUND_FRICTION, MAX_GROUND_FRICTION);
     }
 
     private static float clamp(float value, float min, float max) {
