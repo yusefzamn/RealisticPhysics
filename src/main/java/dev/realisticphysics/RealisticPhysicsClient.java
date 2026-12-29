@@ -11,7 +11,7 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientPlayerBlockBreakEvents.AFTER.register((world, player, pos, state) -> {
-            if (state.isAir() || state.getCollisionShape(world, pos).isEmpty()) return;
+            if (state.isAir()) return;
 
             Random random = Random.create();
             MinecraftClient client = MinecraftClient.getInstance();
