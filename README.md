@@ -4,7 +4,7 @@ A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
 
 ## Development status
 
-The project is being developed in staged milestones. The current work targets the first milestone: visible block-break fragments.
+The project is being developed in staged milestones. The block-break fragment milestone is implemented as an initial client-side effect; phase 2 is now adding conservative, opt-in server-side support-loss behavior.
 
 ### Block-break fragment milestone
 
