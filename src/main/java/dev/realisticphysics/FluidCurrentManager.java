@@ -24,8 +24,8 @@ import net.minecraft.util.math.Vec3d;
 public final class FluidCurrentManager {
     private static final long UPDATE_INTERVAL_TICKS = 4L;
     private static final double SEARCH_RADIUS = 12.0;
-    private static final double CURRENT_SCALE = 0.35;
-    private static final double MAX_IMPULSE = 0.012;
+    private static final double CURRENT_SCALE = 0.20;
+    private static final double MAX_IMPULSE = 0.004;
     private static final int MAX_AFFECTED_ENTITIES_PER_WORLD_TICK = 24;
 
     private FluidCurrentManager() {
@@ -52,8 +52,7 @@ public final class FluidCurrentManager {
             )) {
                 if (processedEntityIds.add(item.getId())) {
                     applyCurrent(world, item);
-                    affected++;
-                    if (affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
+                    if (++affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
                         return;
                     }
                 }
@@ -64,8 +63,7 @@ public final class FluidCurrentManager {
             )) {
                 if (processedEntityIds.add(debris.getId())) {
                     applyCurrent(world, debris);
-                    affected++;
-                    if (affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
+                    if (++affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
                         return;
                     }
                 }
@@ -74,13 +72,21 @@ public final class FluidCurrentManager {
     }
 
     private static void applyCurrent(ServerWorld world, Entity entity) {
-        BlockPos pos = entity.getBlockPos();
-        FluidState fluid = world.getFluidState(pos);
-        if (fluid.isEmpty() || !fluid.isIn(FluidTags.WATER)) {
+        BlockPos bodyPos = entity.getBlockPos();
+        BlockPos feetPos = BlockPos.ofFloored(
+                entity.getX(),
+                entity.getBoundingBox().minY + 0.05,
+                entity.getZ()
+        );
+
+        Vec3d flow = getWaterFlow(world, bodyPos);
+        if (flow == null && !feetPos.equals(bodyPos)) {
+            flow = getWaterFlow(world, feetPos);
+        }
+        if (flow == null) {
             return;
         }
 
-        Vec3d flow = fluid.getVelocity(world, pos);
         double horizontalLengthSquared = flow.x * flow.x + flow.z * flow.z;
         if (horizontalLengthSquared < 1.0E-6) {
             return;
@@ -92,5 +98,13 @@ public final class FluidCurrentManager {
         );
         Vec3d impulse = new Vec3d(flow.x * scale, 0.0, flow.z * scale);
         entity.setVelocity(entity.getVelocity().add(impulse));
+    }
+
+    private static Vec3d getWaterFlow(ServerWorld world, BlockPos pos) {
+        FluidState fluid = world.getFluidState(pos);
+        if (fluid.isEmpty() || !fluid.isIn(FluidTags.WATER)) {
+            return null;
+        }
+        return fluid.getVelocity(world, pos);
     }
 }
