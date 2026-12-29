@@ -25,8 +25,9 @@ import net.minecraft.world.World;
  * Conservative, server-authoritative support-loss handling.
  *
  * Only blocks explicitly added to the structural_blocks block tag are eligible.
- * A candidate is considered unsupported when the block below does not provide
- * a full-square UP face. Block entities and non-solid blocks are never moved.
+ * A candidate is considered unsupported only when none of its six neighboring
+ * blocks provides a full-square supporting face. Block entities and non-solid
+ * blocks are never moved.
  */
 public final class StructuralCollapseManager {
     public static final TagKey<Block> STRUCTURAL_BLOCKS = TagKey.of(
@@ -92,9 +93,7 @@ public final class StructuralCollapseManager {
                 continue;
             }
 
-            BlockPos supportPos = pos.down();
-            BlockState supportState = world.getBlockState(supportPos);
-            if (supportState.isSideSolidFullSquare(world, supportPos, Direction.UP)) {
+            if (hasFullSquareSupport(world, pos)) {
                 continue;
             }
 
@@ -116,6 +115,21 @@ public final class StructuralCollapseManager {
         if (pending.positions.isEmpty()) {
             PENDING.remove(worldKey);
         }
+    }
+
+    private static boolean hasFullSquareSupport(ServerWorld world, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            BlockPos neighborPos = pos.offset(direction);
+            BlockState neighborState = world.getBlockState(neighborPos);
+            if (neighborState.isSideSolidFullSquare(
+                    world,
+                    neighborPos,
+                    direction.getOpposite()
+            )) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final class PendingChecks {
