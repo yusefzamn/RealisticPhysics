@@ -29,7 +29,7 @@ This is a visual fragment system with simplified collision, not a full rigid-bod
 - A successful server-side player block break queues only the block directly above the removed block for a later support check.
 - Checks run on the logical server at the end of the world tick; the server owns the block removal, falling entity, landing and client synchronization.
 - Only blocks explicitly added to the `realisticphysics:structural_blocks` block tag are eligible. The bundled tag is intentionally empty, so existing builds and player structures are unaffected by default.
-- Eligible blocks must be solid, must not contain a block entity, and must lose a full-square upward support face beneath them.
+- Eligible blocks must be solid, must not contain a block entity, and must have no full-square support face from any of their six neighboring blocks. This keeps blocks attached to walls or ceilings from being treated as unsupported merely because the block below is absent.
 - Uses vanilla `FallingBlockEntity.spawnFromBlock` for movement and landing rather than a custom client-side simulation.
 - Work is bounded to 64 queued positions per world, two checks per world tick, and eight nearby active falling-block entities.
 - To opt a block in, a datapack can add its block ID to `data/realisticphysics/tags/block/structural_blocks.json` with `replace: false`.
