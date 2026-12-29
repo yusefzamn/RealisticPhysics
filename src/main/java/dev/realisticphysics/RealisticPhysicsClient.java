@@ -1,24 +1,41 @@
 package dev.realisticphysics;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.particle.BlockStateParticleEffect;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.math.random.Random;
 
 public final class RealisticPhysicsClient implements ClientModInitializer {
     private static final int FRAGMENTS_PER_BREAK = 8;
+    private static final int MAX_FRAGMENTS_PER_TICK = 48;
+    private static final int MAX_DUST_PER_TICK = 24;
+    private static int fragmentsThisTick;
+    private static int dustThisTick;
 
     @Override
     public void onInitializeClient() {
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            fragmentsThisTick = 0;
+            dustThisTick = 0;
+        });
+
         ClientPlayerBlockBreakEvents.AFTER.register((world, player, pos, state) -> {
             if (state.isAir()) return;
 
-            Random random = Random.create();
             MinecraftClient client = MinecraftClient.getInstance();
+            if (client.world == null || client.world != world) return;
+
+            Random random = Random.create();
             double centerX = pos.getX() + 0.5;
             double centerZ = pos.getZ() + 0.5;
+            int fragmentCount = Math.min(FRAGMENTS_PER_BREAK,
+                    MAX_FRAGMENTS_PER_TICK - fragmentsThisTick);
 
-            for (int i = 0; i < FRAGMENTS_PER_BREAK; i++) {
+            for (int i = 0; i < fragmentCount; i++) {
                 double x = pos.getX() + 0.18 + random.nextDouble() * 0.64;
                 double y = pos.getY() + 0.18 + random.nextDouble() * 0.64;
                 double z = pos.getZ() + 0.18 + random.nextDouble() * 0.64;
@@ -35,8 +52,27 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
                         (random.nextFloat() - 0.5f) * 0.38f,
                         (random.nextFloat() - 0.5f) * 0.38f
                 ));
+                fragmentsThisTick++;
             }
+
+            int dustCount = Math.min(4, MAX_DUST_PER_TICK - dustThisTick);
+            BlockStateParticleEffect dust = new BlockStateParticleEffect(ParticleTypes.BLOCK, state);
+            for (int i = 0; i < dustCount; i++) {
+                double x = pos.getX() + 0.2 + random.nextDouble() * 0.6;
+                double y = pos.getY() + 0.2 + random.nextDouble() * 0.6;
+                double z = pos.getZ() + 0.2 + random.nextDouble() * 0.6;
+                client.particleManager.addParticle(dust, x, y, z,
+                        (random.nextDouble() - 0.5) * 0.08,
+                        random.nextDouble() * 0.10,
+                        (random.nextDouble() - 0.5) * 0.08);
+                dustThisTick++;
+            }
+
+            // A quiet secondary crunch layer; vanilla's normal break sound remains intact.
+            world.playSound(player, pos, state.getSoundGroup().getBreakSound(),
+                    SoundCategory.BLOCKS, 0.22f, 0.82f + random.nextFloat() * 0.18f);
         });
+
         RealisticPhysics.LOGGER.info("Client 3D block-fragment physics initialized.");
     }
 }
