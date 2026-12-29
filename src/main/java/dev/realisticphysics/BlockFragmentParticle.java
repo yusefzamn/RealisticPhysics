@@ -1,10 +1,13 @@
 package dev.realisticphysics;
 
+import java.util.Optional;
+
 import net.minecraft.block.BlockState;
 import net.minecraft.client.particle.BlockDustParticle;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.particle.ParticleGroup;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
@@ -16,6 +19,7 @@ import net.minecraft.util.math.Vec3d;
  */
 public final class BlockFragmentParticle extends BlockDustParticle {
     private static final int MAX_BOUNCES = 2;
+    private static final ParticleGroup FRAGMENT_GROUP = new ParticleGroup(96);
     private static final float DEFAULT_GROUND_FRICTION = 0.72f;
     private static final float MIN_GROUND_FRICTION = 0.55f;
     private static final float MAX_GROUND_FRICTION = 0.92f;
@@ -171,6 +175,11 @@ public final class BlockFragmentParticle extends BlockDustParticle {
 
     private static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    @Override
+    public Optional<ParticleGroup> getGroup() {
+        return Optional.of(FRAGMENT_GROUP);
     }
 
     @Override
