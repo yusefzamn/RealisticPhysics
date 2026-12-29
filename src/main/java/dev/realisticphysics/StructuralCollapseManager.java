@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -55,6 +56,9 @@ public final class StructuralCollapseManager {
         });
 
         ServerTickEvents.END_WORLD_TICK.register(StructuralCollapseManager::process);
+        ServerWorldEvents.UNLOAD.register((server, world) ->
+                PENDING.remove(world.getRegistryKey())
+        );
         RealisticPhysics.LOGGER.info("Opt-in structural support checks initialized.");
     }
 
