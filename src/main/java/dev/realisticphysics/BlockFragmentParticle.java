@@ -135,7 +135,6 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         float ny1 = ny * cX - nz * sX;
         float nz1 = ny * sX + nz * cX;
         float nx2 = nx * cY + nz1 * sY;
-        float nz2 = -nx * sY + nz1 * cY;
         float normalY = nx2 * sZ + ny1 * cZ;
         float shade = 0.58f + Math.max(0.0f, normalY) * 0.42f;
         float particleAlpha = this.alpha;
