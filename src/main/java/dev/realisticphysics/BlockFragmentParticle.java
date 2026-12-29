@@ -142,14 +142,14 @@ public final class BlockFragmentParticle extends BlockDustParticle {
             BlockPos impactPos;
             if (hitX) {
                 impactPos = BlockPos.ofFloored(
-                        this.x + Math.signum(incomingX) * 0.05, this.y, this.z);
+                        this.x + Math.signum(incomingX) * (this.halfX + 0.02f), this.y, this.z);
             } else if (hitZ) {
                 impactPos = BlockPos.ofFloored(
-                        this.x, this.y, this.z + Math.signum(incomingZ) * 0.05);
+                        this.x, this.y, this.z + Math.signum(incomingZ) * (this.halfZ + 0.02f));
             } else if (hitCeiling) {
-                impactPos = BlockPos.ofFloored(this.x, this.y + 0.05, this.z);
+                impactPos = BlockPos.ofFloored(this.x, this.y + this.halfY + 0.02f, this.z);
             } else {
-                impactPos = BlockPos.ofFloored(this.x, this.y - 0.05, this.z);
+                impactPos = BlockPos.ofFloored(this.x, this.y - this.halfY - 0.02f, this.z);
             }
             RealisticPhysicsClient.spawnFragmentImpactDust(
                     this.world, impactPos, this.x, this.y, this.z,
