@@ -155,7 +155,11 @@ public final class StructuralCollapseManager {
                     continue;
                 }
 
-                enqueueConfirmedComponent(world, component.blocks());
+                if (!enqueueConfirmedComponent(world, component.blocks())) {
+                    // Retry discovery after the bounded queue has drained;
+                    // never enqueue only part of a connected component.
+                    enqueue(world, pos, false);
+                }
                 continue;
             }
 
