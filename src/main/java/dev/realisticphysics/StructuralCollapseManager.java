@@ -279,9 +279,12 @@ public final class StructuralCollapseManager {
         if (falloff <= 0.0) return Vec3d.ZERO;
         double length = Math.max(0.001, distance);
         double strength = Math.min(MAX_EXPLOSION_IMPULSE, 0.08 + power * 0.035) * falloff;
+        // Apply the impulse radially away from the explosion center. The
+        // vertical component must follow the block's relative height: adding
+        // a constant upward lift made blocks below the blast rise as well.
         return new Vec3d(
                 dx / length * strength,
-                Math.min(0.28, Math.max(0.04, dy / length * strength + 0.10 * falloff)),
+                dy / length * strength,
                 dz / length * strength
         );
     }
