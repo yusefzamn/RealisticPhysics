@@ -1,8 +1,10 @@
 package dev.realisticphysics;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -25,11 +27,12 @@ import net.minecraft.world.World;
 /**
  * Conservative, server-authoritative support-loss handling.
  *
- * Only blocks explicitly added to the structural_blocks block tag are eligible.
- * Tagged blocks use gravity-style support: only a full-square face directly
- * below the block prevents falling. This is intentionally opt-in because
- * horizontal neighbors do not act as structural braces in this simple model.
- * Block entities and non-solid blocks are never moved.
+ * Only blocks explicitly added to structural_blocks participate. A bounded
+ * six-direction scan finds their connected component. A component is kept in
+ * place if any member has a matching full-square face against a non-tagged
+ * block; this treats ordinary terrain and walls as anchors. Components that
+ * exceed the scan limit, or contain block entities/non-solid members, are
+ * left untouched rather than partially collapsed.
  */
 public final class StructuralCollapseManager {
     public static final TagKey<Block> STRUCTURAL_BLOCKS = TagKey.of(
@@ -40,7 +43,9 @@ public final class StructuralCollapseManager {
     private static final int MAX_PENDING_PER_WORLD = 64;
     private static final int MAX_CHECKS_PER_WORLD_TICK = 2;
     private static final int MAX_ACTIVE_FALLING_BLOCKS_NEARBY = 8;
-    private static final int MAX_CHAIN_DEPTH = 16;
+    private static final int MAX_COMPONENT_BLOCKS = 32;
+    private static final int MAX_COLLAPSE_BLOCKS_PER_COMPONENT = 32;
+    private static final int MAX_COMPONENT_RADIUS = 6;
     private static final double ACTIVE_ENTITY_RADIUS = 16.0;
 
     private static final Map<RegistryKey<World>, PendingChecks> PENDING = new HashMap<>();
@@ -51,7 +56,11 @@ public final class StructuralCollapseManager {
     public static void register() {
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
             if (world instanceof ServerWorld serverWorld) {
-                enqueue(serverWorld, pos.up(), 0);
+                // Check all six sides: breaking a side brace can matter just as
+                // much as removing the block below a gravity-bearing component.
+                for (Direction direction : Direction.values()) {
+                    enqueue(serverWorld, pos.offset(direction), false);
+                }
             }
         });
 
@@ -59,24 +68,39 @@ public final class StructuralCollapseManager {
         ServerWorldEvents.UNLOAD.register((server, world) ->
                 PENDING.remove(world.getRegistryKey())
         );
-        RealisticPhysics.LOGGER.info("Opt-in structural support checks initialized.");
+        RealisticPhysics.LOGGER.info("Opt-in bounded structural support checks initialized.");
     }
 
-    private static void enqueue(ServerWorld world, BlockPos candidate, int depth) {
-        if (depth > MAX_CHAIN_DEPTH) return;
-        PendingChecks pending = PENDING.computeIfAbsent(
-                world.getRegistryKey(),
-                ignored -> new PendingChecks()
-        );
-
+    private static void enqueue(ServerWorld world, BlockPos candidate, boolean confirmedCollapse) {
+        PendingChecks pending = PENDING.get(world.getRegistryKey());
         BlockPos immutablePos = candidate.toImmutable();
+
+        if (pending != null && pending.queued.contains(immutablePos)) {
+            if (confirmedCollapse) {
+                pending.confirmedCollapse.add(immutablePos);
+            }
+            return;
+        }
+
+        if (pending == null) {
+            if (confirmedCollapse) {
+                pending = new PendingChecks();
+                PENDING.put(world.getRegistryKey(), pending);
+            } else {
+                pending = new PendingChecks();
+                PENDING.put(world.getRegistryKey(), pending);
+            }
+        }
+
         if (pending.positions.size() >= MAX_PENDING_PER_WORLD) {
             return;
         }
 
-        if (pending.queued.add(immutablePos)) {
-            pending.positions.addLast(new QueuedCheck(immutablePos, depth));
+        pending.queued.add(immutablePos);
+        if (confirmedCollapse) {
+            pending.confirmedCollapse.add(immutablePos);
         }
+        pending.positions.addLast(immutablePos);
     }
 
     private static void process(ServerWorld world) {
@@ -88,20 +112,27 @@ public final class StructuralCollapseManager {
 
         int checks = 0;
         while (checks < MAX_CHECKS_PER_WORLD_TICK && !pending.positions.isEmpty()) {
-            QueuedCheck queued = pending.positions.removeFirst();
-            BlockPos pos = queued.pos();
+            BlockPos pos = pending.positions.removeFirst();
             pending.queued.remove(pos);
+            boolean confirmedCollapse = pending.confirmedCollapse.remove(pos);
             checks++;
 
             BlockState state = world.getBlockState(pos);
-            if (state.isAir()
-                    || !state.isIn(STRUCTURAL_BLOCKS)
-                    || state.hasBlockEntity()
-                    || !state.isSolidBlock(world, pos)) {
+            if (!isEligibleStructuralBlock(world, pos, state)) {
                 continue;
             }
 
-            if (hasFullSquareSupportBelow(world, pos)) {
+            if (!confirmedCollapse) {
+                Component component = inspectComponent(world, pos);
+                // A null result means the scan was too large or encountered an
+                // unsafe member. Fail closed: never partially collapse it.
+                if (component == null || component.anchored()) {
+                    continue;
+                }
+
+                for (BlockPos member : component.blocks()) {
+                    enqueue(world, member, true);
+                }
                 continue;
             }
 
@@ -113,17 +144,18 @@ public final class StructuralCollapseManager {
             ).size();
 
             if (activeFallingBlocks >= MAX_ACTIVE_FALLING_BLOCKS_NEARBY) {
-                // Keep the candidate queued; it can proceed when nearby entities settle.
-                enqueue(world, pos, queued.depth());
+                enqueue(world, pos, true);
                 continue;
             }
 
-            // Vanilla handles entity movement, synchronization, collision and landing.
-            FallingBlockEntity.spawnFromBlock(world, pos, state);
+            // Recheck immediately before mutation in case another queued action
+            // or world update changed this position after component discovery.
+            state = world.getBlockState(pos);
+            if (!isEligibleStructuralBlock(world, pos, state)) {
+                continue;
+            }
 
-            // Check the block immediately above after this block has been removed.
-            // This creates a bounded vertical chain instead of scanning whole structures.
-            enqueue(world, pos.up(), queued.depth() + 1);
+            FallingBlockEntity.spawnFromBlock(world, pos, state);
         }
 
         if (pending.positions.isEmpty()) {
@@ -131,17 +163,88 @@ public final class StructuralCollapseManager {
         }
     }
 
-    private static boolean hasFullSquareSupportBelow(ServerWorld world, BlockPos pos) {
-        BlockPos supportPos = pos.down();
-        BlockState supportState = world.getBlockState(supportPos);
-        return supportState.isSideSolidFullSquare(world, supportPos, Direction.UP);
+    private static Component inspectComponent(ServerWorld world, BlockPos start) {
+        ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
+        Set<BlockPos> visited = new HashSet<>();
+        List<BlockPos> members = new ArrayList<>();
+
+        BlockPos immutableStart = start.toImmutable();
+        frontier.add(immutableStart);
+        visited.add(immutableStart);
+
+        boolean anchored = false;
+
+        while (!frontier.isEmpty()) {
+            BlockPos current = frontier.removeFirst();
+            BlockState currentState = world.getBlockState(current);
+
+            if (!isEligibleStructuralBlock(world, current, currentState)) {
+                return null;
+            }
+
+            members.add(current);
+            if (members.size() > MAX_COMPONENT_BLOCKS
+                    || members.size() > MAX_COLLAPSE_BLOCKS_PER_COMPONENT) {
+                return null;
+            }
+
+            for (Direction direction : Direction.values()) {
+                BlockPos neighborPos = current.offset(direction);
+                if (squaredDistance(start, neighborPos) > MAX_COMPONENT_RADIUS * MAX_COMPONENT_RADIUS) {
+                    // A connected member beyond the scan radius makes this
+                    // component ambiguous; do not collapse only its near part.
+                    BlockState outside = world.getBlockState(neighborPos);
+                    if (outside.isIn(STRUCTURAL_BLOCKS)) {
+                        return null;
+                    }
+                    continue;
+                }
+
+                BlockState neighborState = world.getBlockState(neighborPos);
+                if (neighborState.isIn(STRUCTURAL_BLOCKS)) {
+                    if (visited.add(neighborPos.toImmutable())) {
+                        frontier.addLast(neighborPos.toImmutable());
+                    }
+                    continue;
+                }
+
+                // A non-structural full face touching a full face of a member
+                // acts as an anchor. Partial faces intentionally do not.
+                if (currentState.isSideSolidFullSquare(world, current, direction)
+                        && neighborState.isSideSolidFullSquare(
+                                world, neighborPos, direction.getOpposite())) {
+                    anchored = true;
+                }
+            }
+        }
+
+        return new Component(List.copyOf(members), anchored);
     }
 
-    private record QueuedCheck(BlockPos pos, int depth) {
+    private static boolean isEligibleStructuralBlock(
+            ServerWorld world,
+            BlockPos pos,
+            BlockState state
+    ) {
+        return !state.isAir()
+                && state.isIn(STRUCTURAL_BLOCKS)
+                && !state.hasBlockEntity()
+                && state.isSolidBlock(world, pos);
+    }
+
+    private static long squaredDistance(BlockPos first, BlockPos second) {
+        long dx = (long) first.getX() - second.getX();
+        long dy = (long) first.getY() - second.getY();
+        long dz = (long) first.getZ() - second.getZ();
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    private record Component(List<BlockPos> blocks, boolean anchored) {
     }
 
     private static final class PendingChecks {
-        private final ArrayDeque<QueuedCheck> positions = new ArrayDeque<>();
+        private final ArrayDeque<BlockPos> positions = new ArrayDeque<>();
         private final Set<BlockPos> queued = new HashSet<>();
+        private final Set<BlockPos> confirmedCollapse = new HashSet<>();
     }
 }
