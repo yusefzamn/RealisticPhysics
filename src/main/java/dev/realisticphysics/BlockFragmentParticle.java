@@ -93,19 +93,25 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         double movedX = this.x - this.prevPosX;
         double movedY = this.y - this.prevPosY;
         double movedZ = this.z - this.prevPosZ;
-        if (Math.abs(incomingX) > 0.035 && Math.abs(movedX) < Math.abs(incomingX) * 0.35) {
+        boolean hitX = Math.abs(incomingX) > 0.035
+                && Math.abs(movedX) < Math.abs(incomingX) * 0.35;
+        boolean hitZ = Math.abs(incomingZ) > 0.035
+                && Math.abs(movedZ) < Math.abs(incomingZ) * 0.35;
+        if (hitX) {
             this.velocityX = -incomingX * 0.18;
         }
-        if (Math.abs(incomingZ) > 0.035 && Math.abs(movedZ) < Math.abs(incomingZ) * 0.35) {
+        if (hitZ) {
             this.velocityZ = -incomingZ * 0.18;
         }
         // A ceiling impact is handled separately from the floor bounce so a
         // fragment cannot retain upward velocity after its movement was clipped.
-        if (incomingY > 0.045 && movedY < incomingY * 0.35) {
+        boolean hitCeiling = incomingY > 0.045 && movedY < incomingY * 0.35;
+        if (hitCeiling) {
             this.velocityY = -incomingY * 0.12;
         }
+        boolean hitFloor = !wasOnGround && this.onGround;
 
-        if (!wasOnGround && this.onGround && incomingY < -0.12
+        if (hitFloor && incomingY < -0.12
                 && this.bounceCount < MAX_BOUNCES) {
             this.bounceCount++;
             this.velocityY = Math.min(0.20, Math.max(0.055, -incomingY * 0.30));
@@ -130,6 +136,25 @@ public final class BlockFragmentParticle extends BlockDustParticle {
                 if (Math.abs(this.spinX) < 0.012f) this.spinX = 0.0f;
                 if (Math.abs(this.spinZ) < 0.012f) this.spinZ = 0.0f;
             }
+        }
+
+        if (hitX || hitZ || hitCeiling || hitFloor) {
+            BlockPos impactPos;
+            if (hitX) {
+                impactPos = BlockPos.ofFloored(
+                        this.x + Math.signum(incomingX) * 0.05, this.y, this.z);
+            } else if (hitZ) {
+                impactPos = BlockPos.ofFloored(
+                        this.x, this.y, this.z + Math.signum(incomingZ) * 0.05);
+            } else if (hitCeiling) {
+                impactPos = BlockPos.ofFloored(this.x, this.y + 0.05, this.z);
+            } else {
+                impactPos = BlockPos.ofFloored(this.x, this.y - 0.05, this.z);
+            }
+            RealisticPhysicsClient.spawnFragmentImpactDust(
+                    this.world, impactPos, this.x, this.y, this.z,
+                    incomingX, incomingY, incomingZ
+            );
         }
 
         this.rotationX += this.spinX;
