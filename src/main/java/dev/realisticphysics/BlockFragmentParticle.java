@@ -34,7 +34,7 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     private float spinX;
     private float spinY;
     private float spinZ;
-    private final float[][] renderPoints = new float[8][3];
+    private final float[] renderPoints = new float[24];
     private int bounceCount;
     private boolean hasEnteredWater;
     private float rotationX;
@@ -212,10 +212,10 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         float z1 = y * sX + z * cX;
         float x2 = x * cY + z1 * sY;
         float z2 = -x * sY + z1 * cY;
-        float[] point = this.renderPoints[index];
-        point[0] = x2 * cZ - y1 * sZ + px;
-        point[1] = x2 * sZ + y1 * cZ + py;
-        point[2] = z2 + pz;
+        int offset = index * 3;
+        this.renderPoints[offset] = x2 * cZ - y1 * sZ + px;
+        this.renderPoints[offset + 1] = x2 * sZ + y1 * cZ + py;
+        this.renderPoints[offset + 2] = z2 + pz;
     }
 
     private void emitFace(
@@ -233,10 +233,13 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         float minU = this.getMinU(), maxU = this.getMaxU();
         float minV = this.getMinV(), maxV = this.getMaxV();
         for (int i = 0; i < 4; i++) {
-            float[] point = this.renderPoints[face[i]];
+            int pointOffset = face[i] * 3;
             float u = (i == 0 || i == 3) ? minU : maxU;
             float v = i < 2 ? maxV : minV;
-            vertices.vertex(point[0], point[1], point[2])
+            vertices.vertex(
+                    this.renderPoints[pointOffset],
+                    this.renderPoints[pointOffset + 1],
+                    this.renderPoints[pointOffset + 2])
                     .color(shade, shade, shade, particleAlpha)
                     .texture(u, v)
                     .light(light);
