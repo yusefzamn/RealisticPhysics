@@ -17,6 +17,9 @@ public final class BlockFragmentParticle extends BlockDustParticle {
     private static final float DEFAULT_GROUND_FRICTION = 0.72f;
     private static final float MIN_GROUND_FRICTION = 0.55f;
     private static final float MAX_GROUND_FRICTION = 0.92f;
+    private static final float DEFAULT_GROUND_FRICTION = 0.72f;
+    private static final float MIN_GROUND_FRICTION = 0.55f;
+    private static final float MAX_GROUND_FRICTION = 0.92f;
     private static final int[][] FACES = {
             {0, 3, 2, 1}, {5, 6, 7, 4}, {4, 7, 3, 0},
             {1, 2, 6, 5}, {3, 7, 6, 2}, {4, 0, 1, 5}
@@ -131,6 +134,16 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         if (this.age > this.maxAge - 8) {
             this.setAlpha(Math.max(0.0f, (this.maxAge - this.age) / 8.0f));
         }
+    }
+
+    private float getGroundFriction() {
+        BlockPos below = BlockPos.ofFloored(this.x, this.y - 0.05, this.z);
+        if (!this.world.isChunkLoaded(below.getX() >> 4, below.getZ() >> 4)) {
+            return DEFAULT_GROUND_FRICTION;
+        }
+        float slipperiness = this.world.getBlockState(below).getBlock().getSlipperiness();
+        return clamp(DEFAULT_GROUND_FRICTION * (slipperiness / 0.6f),
+                MIN_GROUND_FRICTION, MAX_GROUND_FRICTION);
     }
 
     private float getGroundFriction() {
