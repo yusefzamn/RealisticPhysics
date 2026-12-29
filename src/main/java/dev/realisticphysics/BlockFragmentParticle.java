@@ -135,7 +135,7 @@ public final class BlockFragmentParticle extends BlockDustParticle {
 
     private float getGroundFriction() {
         BlockPos below = BlockPos.ofFloored(this.x, this.y - 0.05, this.z);
-        if (!this.world.isChunkLoaded(below)) {
+        if (!this.world.isChunkLoaded(below.getX() >> 4, below.getZ() >> 4)) {
             return DEFAULT_GROUND_FRICTION;
         }
         float slipperiness = this.world.getBlockState(below).getBlock().getSlipperiness();
