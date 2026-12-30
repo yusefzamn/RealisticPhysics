@@ -7,6 +7,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.vehicle.BoatEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.world.ServerWorld;
@@ -15,20 +18,14 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 
 /**
- * Adds a small, bounded extra current impulse to loose debris.
- *
- * Vanilla remains responsible for fluid propagation, entity buoyancy/drag,
- * collision and the normal fluid-current response. This manager only adds a
- * subtle extra horizontal impulse to item and falling-block debris near players.
+ * Adds a small, bounded water response to loose objects, boats and non-player
+ * living entities. Vanilla remains responsible for water propagation, drag,
+ * collision and the ordinary fluid-current response.
  */
 public final class FluidCurrentManager {
     private static final long UPDATE_INTERVAL_TICKS = 4L;
     private static final double SEARCH_RADIUS = 12.0;
-    private static final double CURRENT_SCALE = 0.20;
-    private static final double MAX_IMPULSE = 0.004;
-    private static final int MAX_AFFECTED_ENTITIES_PER_WORLD_TICK = 24;
-    // World END_TICK callbacks run on the server thread; reuse this tiny set
-    // rather than allocating a new HashSet every water-update interval.
+    private static final int MAX_AFFECTED_ENTITIES_PER_UPDATE = 32;
     private static final Set<Integer> PROCESSED_ENTITY_IDS = new HashSet<>();
 
     private FluidCurrentManager() {
@@ -36,7 +33,7 @@ public final class FluidCurrentManager {
 
     public static void register() {
         ServerTickEvents.END_WORLD_TICK.register(FluidCurrentManager::tick);
-        RealisticPhysics.LOGGER.info("Bounded water-current debris interaction initialized.");
+        RealisticPhysics.LOGGER.info("Bounded water interaction for debris, boats and mobs initialized.");
     }
 
     private static void tick(ServerWorld world) {
@@ -47,34 +44,33 @@ public final class FluidCurrentManager {
         PROCESSED_ENTITY_IDS.clear();
         int affected = 0;
 
-        for (var player : world.getPlayers()) {
+        for (PlayerEntity player : world.getPlayers()) {
             Box area = player.getBoundingBox().expand(SEARCH_RADIUS);
-
-            for (ItemEntity item : world.getEntitiesByClass(
-                    ItemEntity.class, area, entity -> entity.getFluidHeight(FluidTags.WATER) > 0.0
+            for (Entity entity : world.getEntitiesByClass(
+                    Entity.class,
+                    area,
+                    candidate -> isSupportedWaterEntity(candidate)
+                            && candidate.getFluidHeight(FluidTags.WATER) > 0.0
             )) {
-                if (PROCESSED_ENTITY_IDS.add(item.getId())) {
-                    applyCurrent(world, item);
-                    if (++affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
-                        return;
-                    }
+                if (!PROCESSED_ENTITY_IDS.add(entity.getId())) {
+                    continue;
                 }
-            }
-
-            for (FallingBlockEntity debris : world.getEntitiesByClass(
-                    FallingBlockEntity.class, area, entity -> entity.getFluidHeight(FluidTags.WATER) > 0.0
-            )) {
-                if (PROCESSED_ENTITY_IDS.add(debris.getId())) {
-                    applyCurrent(world, debris);
-                    if (++affected >= MAX_AFFECTED_ENTITIES_PER_WORLD_TICK) {
-                        return;
-                    }
+                applyWaterResponse(world, entity);
+                if (++affected >= MAX_AFFECTED_ENTITIES_PER_UPDATE) {
+                    return;
                 }
             }
         }
     }
 
-    private static void applyCurrent(ServerWorld world, Entity entity) {
+    private static boolean isSupportedWaterEntity(Entity entity) {
+        return entity instanceof ItemEntity
+                || entity instanceof FallingBlockEntity
+                || entity instanceof BoatEntity
+                || (entity instanceof LivingEntity && !(entity instanceof PlayerEntity));
+    }
+
+    private static void applyWaterResponse(ServerWorld world, Entity entity) {
         BlockPos bodyPos = entity.getBlockPos();
         BlockPos feetPos = BlockPos.ofFloored(
                 entity.getX(),
@@ -86,21 +82,26 @@ public final class FluidCurrentManager {
         if (flow == null && !feetPos.equals(bodyPos)) {
             flow = getWaterFlow(world, feetPos);
         }
-        if (flow == null) {
-            return;
+        if (flow != null) {
+            double horizontalLengthSquared = flow.x * flow.x + flow.z * flow.z;
+            if (horizontalLengthSquared >= 1.0E-6) {
+                double maxImpulse = entity instanceof LivingEntity ? 0.0025
+                        : entity instanceof BoatEntity ? 0.005 : 0.004;
+                double scale = Math.min(maxImpulse / Math.sqrt(horizontalLengthSquared), 0.20);
+                entity.setVelocity(entity.getVelocity().add(
+                        flow.x * scale, 0.0, flow.z * scale
+                ));
+            }
         }
 
-        double horizontalLengthSquared = flow.x * flow.x + flow.z * flow.z;
-        if (horizontalLengthSquared < 1.0E-6) {
-            return;
+        // Falling-block debris receives a tiny lift while submerged. This is
+        // deliberately weak; it complements rather than replaces vanilla fluid
+        // drag and collision, and does not alter water block states.
+        if (entity instanceof FallingBlockEntity) {
+            double submerged = entity.getFluidHeight(FluidTags.WATER);
+            double lift = Math.min(0.003, 0.0005 + submerged * 0.001);
+            entity.setVelocity(entity.getVelocity().add(0.0, lift, 0.0));
         }
-
-        double scale = Math.min(
-                MAX_IMPULSE / Math.sqrt(horizontalLengthSquared),
-                CURRENT_SCALE
-        );
-        Vec3d impulse = new Vec3d(flow.x * scale, 0.0, flow.z * scale);
-        entity.setVelocity(entity.getVelocity().add(impulse));
     }
 
     private static Vec3d getWaterFlow(ServerWorld world, BlockPos pos) {
