@@ -41,6 +41,7 @@ public final class WaterSurfaceRenderer {
 
     private static final Identifier WATER_STILL = Identifier.ofVanilla("block/water_still");
     private static final List<SurfaceBlock> SURFACES = new ArrayList<>();
+    private static final int[][] CARDINAL_DIRECTIONS = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 
     private static ClientWorld cachedWorld;
     private static int ticksSinceRefresh;
@@ -112,10 +113,9 @@ public final class WaterSurfaceRenderer {
                     double dz = z + 0.5 - client.player.getZ();
                     int waterNeighbors = 0;
                     int shoreEdges = 0;
-                    int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-                    for (int direction = 0; direction < directions.length; direction++) {
-                        int neighborX = x + directions[direction][0];
-                        int neighborZ = z + directions[direction][1];
+                    for (int direction = 0; direction < CARDINAL_DIRECTIONS.length; direction++) {
+                        int neighborX = x + CARDINAL_DIRECTIONS[direction][0];
+                        int neighborZ = z + CARDINAL_DIRECTIONS[direction][1];
                         if (!world.isChunkLoaded(neighborX >> 4, neighborZ >> 4)) {
                             continue;
                         }
