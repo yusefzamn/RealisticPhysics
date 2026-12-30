@@ -65,13 +65,13 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
     }
 
     /** Capture original block states before vanilla removes explosion blocks. */
-    public static void captureExplosionFragments(Explosion explosion) {
+    public static void captureExplosionFragments(ClientWorld world, Explosion explosion) {
         List<ExplosionFragmentSource> sources = new ArrayList<>();
         int inspected = 0;
         for (BlockPos pos : explosion.getAffectedBlocks()) {
             if (++inspected > 64) break;
             if ((inspected & 1) == 0) continue;
-            BlockState state = explosion.getWorld().getBlockState(pos);
+            BlockState state = world.getBlockState(pos);
             if (!state.isAir()) sources.add(new ExplosionFragmentSource(pos.toImmutable(), state));
         }
         if (EXPLOSION_SNAPSHOTS.size() > 32) EXPLOSION_SNAPSHOTS.clear();
