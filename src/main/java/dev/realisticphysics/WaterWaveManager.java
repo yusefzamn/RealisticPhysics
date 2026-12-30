@@ -27,7 +27,11 @@ public final class WaterWaveManager {
     }
 
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> tick(client));
+        WaterWaveRenderer.register();
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            WaterWaveRenderer.tick();
+            tick(client);
+        });
         RealisticPhysics.LOGGER.info("Client water surface ripple effects initialized.");
     }
 
@@ -62,7 +66,9 @@ public final class WaterWaveManager {
         double surfaceY = waterPos.getY() + 0.88;
         Vec3d velocity = entity.getVelocity();
         double speed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        double strength = Math.min(0.10, 0.035 + speed * 0.12);
+        double strength = Math.min(1.35, 0.55 + speed * 0.9);
+        WaterWaveRenderer.addWave(entity.getX(), surfaceY + 0.012, entity.getZ(), strength);
+        double particleStrength = Math.min(0.10, 0.035 + speed * 0.12);
         double ringRadius = 0.48 + Math.min(0.22, speed * 0.35);
 
         for (int i = 0; i < RING_PARTICLES && emittedThisTick < MAX_PARTICLES_PER_TICK; i++) {
@@ -77,9 +83,9 @@ public final class WaterWaveManager {
             world.addParticle(
                     ParticleTypes.SPLASH,
                     x, surfaceY, z,
-                    dx * strength + velocity.x * 0.10,
-                    0.015 + strength * 0.12,
-                    dz * strength + velocity.z * 0.10
+                    dx * particleStrength + velocity.x * 0.10,
+                    0.015 + particleStrength * 0.12,
+                    dz * particleStrength + velocity.z * 0.10
             );
             emittedThisTick++;
         }
