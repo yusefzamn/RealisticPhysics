@@ -5,13 +5,12 @@ import java.util.Iterator;
 import java.util.List;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
 
 /**
@@ -34,7 +33,9 @@ public final class WaterWaveRenderer {
     }
 
     public static void addWave(double x, double y, double z, double strength) {
-        if (WAVES.size() >= MAX_WAVES) WAVES.remove(0);
+        if (WAVES.size() >= MAX_WAVES) {
+            WAVES.remove(0);
+        }
         WAVES.add(new Wave(x, y, z, Math.max(0.55, Math.min(1.35, strength))));
     }
 
@@ -43,12 +44,16 @@ public final class WaterWaveRenderer {
         while (iterator.hasNext()) {
             Wave wave = iterator.next();
             wave.age++;
-            if (wave.age >= 30) iterator.remove();
+            if (wave.age >= 30) {
+                iterator.remove();
+            }
         }
     }
 
     private static void render(MatrixStack matrices, VertexConsumerProvider consumers, Camera camera) {
-        if (matrices == null || consumers == null || WAVES.isEmpty()) return;
+        if (matrices == null || consumers == null || WAVES.isEmpty()) {
+            return;
+        }
 
         Vec3d cameraPos = camera.getPos();
         matrices.push();
@@ -60,8 +65,7 @@ public final class WaterWaveRenderer {
             float progress = wave.age / 30.0f;
             float radius = (0.30f + progress * 1.75f) * (float) wave.strength;
             float halfWidth = 0.045f * (1.0f - progress * 0.55f);
-            float fade = 1.0f - progress;
-            float alpha = 0.34f * fade;
+            float alpha = 0.34f * (1.0f - progress);
             double phase = wave.age * 0.34;
 
             for (int i = 0; i < SEGMENTS; i++) {
@@ -81,16 +85,19 @@ public final class WaterWaveRenderer {
     ) {
         float inner = Math.max(0.08f, radius - halfWidth);
         float outer = radius + halfWidth;
-        float y0 = wave.y + (float) Math.sin(phase + a0 * 2.0) * 0.018f;
-        float y1 = wave.y + (float) Math.sin(phase + a1 * 2.0) * 0.018f;
+
+        // Wave height is stored as a double, so keep these calculations in double
+        // precision and convert only when submitting each vertex.
+        double y0 = wave.y + Math.sin(phase + a0 * 2.0) * 0.018;
+        double y1 = wave.y + Math.sin(phase + a1 * 2.0) * 0.018;
 
         vertex(out, matrix, wave.x + Math.cos(a0) * inner, y0,
                 wave.z + Math.sin(a0) * inner, alpha);
-        vertex(out, matrix, wave.x + Math.cos(a0) * outer, y0 + 0.006f,
+        vertex(out, matrix, wave.x + Math.cos(a0) * outer, y0 + 0.006,
                 wave.z + Math.sin(a0) * outer, alpha);
-        vertex(out, matrix, wave.x + Math.cos(a1) * outer, y1 + 0.006f,
+        vertex(out, matrix, wave.x + Math.cos(a1) * outer, y1 + 0.006,
                 wave.z + Math.sin(a1) * outer, alpha);
-        vertex(out, matrix, wave.x + Math.cos(a1) * inner, y1, 
+        vertex(out, matrix, wave.x + Math.cos(a1) * inner, y1,
                 wave.z + Math.sin(a1) * inner, alpha);
     }
 
@@ -98,9 +105,10 @@ public final class WaterWaveRenderer {
             VertexConsumer out, Matrix4f matrix,
             double x, double y, double z, float alpha
     ) {
+        // In Minecraft 1.21.1, setting the final POSITION_COLOR element completes
+        // the vertex. VertexConsumer.next() is not part of this version's API.
         out.vertex(matrix, (float) x, (float) y, (float) z)
-                .color(75, 190, 235, (int) (alpha * 255.0f))
-                .next();
+                .color(75, 190, 235, (int) (alpha * 255.0f));
     }
 
     private static final class Wave {
