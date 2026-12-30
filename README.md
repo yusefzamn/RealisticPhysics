@@ -52,7 +52,7 @@ This is not a replacement water engine: it does not change water spreading, sour
 - Nearby non-player living entities are sampled every two world ticks in a 14-block area around players.
 - When a mob lands after a sufficiently hard fall, a small portion of its horizontal momentum is retained as a short slide, with a very small rebound for visual weight.
 - Vanilla gravity, AI, collision and fall damage remain authoritative. Players are not modified.
-- The manager processes at most 24 mobs per update, reuses per-world state, removes stale state and clears it when a world unloads.
+- The manager processes at most 24 mobs per update, tracks at most 96 mobs per world, removes stale state and clears it when a world unloads.
 
 This is a lightweight landing-response system, not a full ragdoll: it does not simulate individual limbs, joints, body rotation or animated body parts.
 
