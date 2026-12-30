@@ -1,6 +1,7 @@
 package dev.realisticphysics;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -82,8 +83,10 @@ public final class WaterSurfaceRenderer {
 
         BlockPos.Mutable pos = new BlockPos.Mutable();
 
-        for (int x = centerX - radius; x <= centerX + radius && SURFACES.size() < MAX_SURFACES; x++) {
-            for (int z = centerZ - radius; z <= centerZ + radius && SURFACES.size() < MAX_SURFACES; z++) {
+        List<SurfaceBlock> candidates = new ArrayList<>();
+
+        for (int x = centerX - radius; x <= centerX + radius; x++) {
+            for (int z = centerZ - radius; z <= centerZ + radius; z++) {
                 if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
 
                 for (int y = maxY; y >= minY; y--) {
@@ -106,11 +109,20 @@ public final class WaterSurfaceRenderer {
                     BlockPos immutable = pos.toImmutable();
                     BlockState state = world.getBlockState(immutable);
                     int light = WorldRenderer.getLightmapCoordinates(world, state, immutable);
-                    SURFACES.add(new SurfaceBlock(immutable, y + (double) height, light));
+                    double dx = x + 0.5 - client.player.getX();
+                    double dz = z + 0.5 - client.player.getZ();
+                    candidates.add(new SurfaceBlock(immutable, y + (double) height,
+                            light, dx * dx + dz * dz));
                     break;
                 }
             }
         }
+
+        // Keep the mesh centered around the player instead of filling the cap
+        // from only one side of the scan order on large bodies of water.
+        candidates.sort(Comparator.comparingDouble(SurfaceBlock::distanceSquared));
+        int count = Math.min(MAX_SURFACES, candidates.size());
+        SURFACES.addAll(candidates.subList(0, count));
     }
 
     private static void render(WorldRenderContext context) {
@@ -198,34 +210,67 @@ public final class WaterSurfaceRenderer {
             double x, double z, double baseY,
             double time, double amplitude, double speed, double wavelength
     ) {
-        double y = baseY + waveHeight(x, z, time, amplitude, speed, wavelength);
+        SurfacePoint center = displaceSurface(x, z, baseY, time, amplitude, speed, wavelength);
         double epsilon = 0.035;
-        double dx = (waveHeight(x + epsilon, z, time, amplitude, speed, wavelength)
-                - waveHeight(x - epsilon, z, time, amplitude, speed, wavelength)) / (2.0 * epsilon);
-        double dz = (waveHeight(x, z + epsilon, time, amplitude, speed, wavelength)
-                - waveHeight(x, z - epsilon, time, amplitude, speed, wavelength)) / (2.0 * epsilon);
+        SurfacePoint plusX = displaceSurface(x + epsilon, z, baseY, time, amplitude, speed, wavelength);
+        SurfacePoint minusX = displaceSurface(x - epsilon, z, baseY, time, amplitude, speed, wavelength);
+        SurfacePoint plusZ = displaceSurface(x, z + epsilon, baseY, time, amplitude, speed, wavelength);
+        SurfacePoint minusZ = displaceSurface(x, z - epsilon, baseY, time, amplitude, speed, wavelength);
 
-        double nx = -dx;
-        double ny = 1.0;
-        double nz = -dz;
+        // Cross the Z tangent with the X tangent so a flat surface points upward.
+        double tx = plusX.x() - minusX.x();
+        double ty = plusX.y() - minusX.y();
+        double tz = plusX.z() - minusX.z();
+        double ux = plusZ.x() - minusZ.x();
+        double uy = plusZ.y() - minusZ.y();
+        double uz = plusZ.z() - minusZ.z();
+
+        double nx = uy * tz - uz * ty;
+        double ny = uz * tx - ux * tz;
+        double nz = ux * ty - uy * tx;
         double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
-        return new SurfaceVertex(x, y, z, nx / length, ny / length, nz / length);
+        if (length < 1.0E-8) length = 1.0;
+
+        return new SurfaceVertex(center.x(), center.y(), center.z(),
+                nx / length, ny / length, nz / length);
     }
 
-    /** Three travelling wave components produce broad swells and smaller cross-ripples. */
-    private static double waveHeight(
-            double x, double z, double time, double amplitude, double speed, double wavelength
+    /**
+     * Three Gerstner-style travelling components move vertices both vertically
+     * and horizontally, giving the surface rolling crests rather than height-only ripples.
+     */
+    private static SurfacePoint displaceSurface(
+            double x, double z, double baseY,
+            double time, double amplitude, double speed, double wavelength
     ) {
         double k = (Math.PI * 2.0) / wavelength;
+
+        double a1 = amplitude * 0.48;
+        double a2 = amplitude * 0.32;
+        double a3 = amplitude * 0.20;
+
         double p1 = (x * 0.78 + z * 0.62) * k - time * speed * 0.82;
         double p2 = (x * -0.46 + z * 0.89) * (k * 1.72) - time * speed * 1.27;
         double p3 = (x * 0.96 - z * 0.22) * (k * 0.48) - time * speed * 0.43;
 
-        return amplitude * (
-                0.48 * Math.sin(p1)
-                        + 0.32 * Math.sin(p2)
-                        + 0.20 * Math.sin(p3)
-        );
+        double horizontal1 = a1 * 0.72 * Math.cos(p1);
+        double horizontal2 = a2 * 0.68 * Math.cos(p2);
+        double horizontal3 = a3 * 0.55 * Math.cos(p3);
+
+        double displacedX = x
+                + 0.78 * horizontal1
+                - 0.46 * horizontal2
+                + 0.96 * horizontal3;
+        double displacedZ = z
+                + 0.62 * horizontal1
+                + 0.89 * horizontal2
+                - 0.22 * horizontal3;
+        double displacedY = baseY
+                + a1 * Math.sin(p1)
+                + a2 * Math.sin(p2)
+                + a3 * Math.sin(p3);
+
+        return new SurfacePoint(displacedX, displacedY, displacedZ);
     }
 
     private static void emitTriangle(
@@ -251,7 +296,10 @@ public final class WaterSurfaceRenderer {
                 .normal((float) point.nx(), (float) point.ny(), (float) point.nz());
     }
 
-    private record SurfaceBlock(BlockPos pos, double surfaceY, int light) {
+    private record SurfaceBlock(BlockPos pos, double surfaceY, int light, double distanceSquared) {
+    }
+
+    private record SurfacePoint(double x, double y, double z) {
     }
 
     private record SurfaceVertex(
