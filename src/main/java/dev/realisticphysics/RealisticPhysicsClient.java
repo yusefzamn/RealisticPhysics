@@ -1,5 +1,7 @@
 package dev.realisticphysics;
 
+import java.util.List;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.block.BlockState;
@@ -8,7 +10,9 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.world.explosion.Explosion;
 
 public final class RealisticPhysicsClient implements ClientModInitializer {
     private static final int FRAGMENTS_PER_BREAK = 8;
@@ -26,10 +30,6 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
         RealisticPhysics.LOGGER.info("Client 3D block-fragment physics initialized.");
     }
 
-    /**
-     * Emits a single capped block-textured puff when a custom fragment hits a
-     * solid surface. This is visual feedback only; it never changes the block.
-     */
     public static void spawnFragmentImpactDust(
             ClientWorld world, BlockPos pos,
             double x, double y, double z,
@@ -61,9 +61,72 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
     }
 
     /**
-     * Called from ClientWorld.addBlockBreakParticles so local, remote and
-     * server-broadcast block-break effects share one path without double-spawning.
+     * Creates a bounded set of outward-moving 3D block fragments for an
+     * explosion. The server-side falling debris remains separately capped.
      */
+    public static void spawnExplosionFragments(ClientWorld world, Explosion explosion) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null || client.world != world) {
+            return;
+        }
+
+        int allowance = Math.min(12, Math.max(0, MAX_FRAGMENTS_PER_TICK - fragmentsThisTick));
+        if (allowance == 0) {
+            return;
+        }
+
+        Vec3d center = explosion.getPosition();
+        Random random = Random.create();
+        int emitted = 0;
+        int inspected = 0;
+
+        for (BlockPos pos : explosion.getAffectedBlocks()) {
+            if (++inspected > 64 || emitted >= allowance) {
+                break;
+            }
+            if ((inspected & 1) == 0
+                    || !world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) {
+                continue;
+            }
+
+            BlockState state = world.getBlockState(pos);
+            if (state.isAir()) {
+                continue;
+            }
+
+            double x = pos.getX() + 0.18 + random.nextDouble() * 0.64;
+            double y = pos.getY() + 0.18 + random.nextDouble() * 0.64;
+            double z = pos.getZ() + 0.18 + random.nextDouble() * 0.64;
+            Vec3d outward = new Vec3d(
+                    x - center.x,
+                    y - center.y,
+                    z - center.z
+            );
+            if (outward.lengthSquared() < 1.0E-5) {
+                outward = new Vec3d(0.0, 1.0, 0.0);
+            } else {
+                outward = outward.normalize();
+            }
+
+            double speed = 0.12 + random.nextDouble() * 0.18;
+            double vx = outward.x * speed + (random.nextDouble() - 0.5) * 0.05;
+            double vy = outward.y * speed + 0.04 + random.nextDouble() * 0.08;
+            double vz = outward.z * speed + (random.nextDouble() - 0.5) * 0.05;
+
+            client.particleManager.addParticle(new BlockFragmentParticle(
+                    world, x, y, z, vx, vy, vz, state, pos,
+                    0.045f + random.nextFloat() * 0.075f,
+                    0.045f + random.nextFloat() * 0.075f,
+                    0.045f + random.nextFloat() * 0.075f,
+                    (random.nextFloat() - 0.5f) * 0.48f,
+                    (random.nextFloat() - 0.5f) * 0.48f,
+                    (random.nextFloat() - 0.5f) * 0.48f
+            ));
+            fragmentsThisTick++;
+            emitted++;
+        }
+    }
+
     public static void spawnBlockBreakEffects(ClientWorld world, BlockPos pos, BlockState state) {
         if (state.isAir()) return;
 
