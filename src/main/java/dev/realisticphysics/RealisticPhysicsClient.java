@@ -31,7 +31,8 @@ public final class RealisticPhysicsClient implements ClientModInitializer {
             fragmentsThisTick = 0;
             dustThisTick = 0;
         });
-        RealisticPhysics.LOGGER.info("Client 3D block-fragment physics initialized.");
+        WaterWaveManager.register();
+        RealisticPhysics.LOGGER.info("Client 3D block-fragment and water-wave effects initialized.");
     }
 
     public static void spawnFragmentImpactDust(
