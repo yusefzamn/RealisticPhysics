@@ -3,7 +3,8 @@
   "package": "dev.realisticphysics.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ClientWorldMixin"
+    "ClientWorldMixin",
+    "ExplosionClientMixin"
   ],
   "injectors": {
     "defaultRequire": 1
