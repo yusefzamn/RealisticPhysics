@@ -26,7 +26,7 @@ public final class MobPhysicsManager {
     private static final double SEARCH_RADIUS = 14.0;
     private static final int MAX_MOBS_PER_UPDATE = 24;
     private static final int MAX_TRACKED_MOBS_PER_WORLD = 96;
-    private static final double MIN_LANDING_SPEED = 0.58;
+    private static final double MIN_LANDING_SPEED = 0.48;
     private static final Map<RegistryKey<World>, Map<Integer, MotionState>> STATES = new HashMap<>();
     private static final Set<Integer> PROCESSED_IDS = new HashSet<>();
 
@@ -108,7 +108,7 @@ public final class MobPhysicsManager {
                         state.horizontalVelocityX * state.horizontalVelocityX
                                 + state.horizontalVelocityZ * state.horizontalVelocityZ
                 );
-                double slideImpulse = Math.min(0.11, (impactSpeed - MIN_LANDING_SPEED) * 0.10);
+                double slideImpulse = Math.min(0.18, (impactSpeed - MIN_LANDING_SPEED) * 0.18);
                 double impulseX = 0.0;
                 double impulseZ = 0.0;
                 if (horizontalSpeed > 0.025) {
@@ -118,7 +118,7 @@ public final class MobPhysicsManager {
 
                 // A very small rebound makes hard landings visibly transfer
                 // momentum without replacing vanilla fall damage or AI.
-                double rebound = Math.min(0.045, (impactSpeed - MIN_LANDING_SPEED) * 0.022);
+                double rebound = Math.min(0.10, (impactSpeed - MIN_LANDING_SPEED) * 0.055);
                 mob.setVelocity(
                         velocity.x + impulseX,
                         Math.max(0.0, velocity.y) + rebound,
