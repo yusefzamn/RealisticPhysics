@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "litewaves",
+  "version": "2.0.0",
+  "name": "Lite Waves",
+  "environment": "client",
+  "entrypoints": { "client": ["com.example.waves.LiteWaves"] },
+  "depends": { "minecraft": "1.21.1", "fabric-api": "*" }
+}
