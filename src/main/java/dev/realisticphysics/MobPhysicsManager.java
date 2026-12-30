@@ -25,6 +25,7 @@ public final class MobPhysicsManager {
     private static final long UPDATE_INTERVAL_TICKS = 2L;
     private static final double SEARCH_RADIUS = 14.0;
     private static final int MAX_MOBS_PER_UPDATE = 24;
+    private static final int MAX_TRACKED_MOBS_PER_WORLD = 96;
     private static final double MIN_LANDING_SPEED = 0.58;
     private static final Map<RegistryKey<World>, Map<Integer, MotionState>> STATES = new HashMap<>();
     private static final Set<Integer> PROCESSED_IDS = new HashSet<>();
@@ -63,6 +64,9 @@ public final class MobPhysicsManager {
                     continue;
                 }
 
+                if (!states.containsKey(mob.getId()) && states.size() >= MAX_TRACKED_MOBS_PER_WORLD) {
+                    continue;
+                }
                 MotionState state = states.computeIfAbsent(mob.getId(), ignored -> new MotionState());
                 updateMob(mob, state, world.getTime());
                 if (++processed >= MAX_MOBS_PER_UPDATE) {
