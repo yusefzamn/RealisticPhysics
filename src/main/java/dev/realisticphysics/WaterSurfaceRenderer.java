@@ -7,7 +7,6 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
@@ -92,7 +91,7 @@ public final class WaterSurfaceRenderer {
                 for (int y = maxY; y >= minY; y--) {
                     pos.set(x, y, z);
                     FluidState fluid = world.getFluidState(pos);
-                    if (!fluid.isIn(FluidTags.WATER) || !world.getBlockState(pos).isOf(Blocks.WATER)) {
+                    if (!fluid.isIn(FluidTags.WATER)) {
                         continue;
                     }
 
@@ -111,8 +110,29 @@ public final class WaterSurfaceRenderer {
                     int light = WorldRenderer.getLightmapCoordinates(world, state, immutable);
                     double dx = x + 0.5 - client.player.getX();
                     double dz = z + 0.5 - client.player.getZ();
+                    int waterNeighbors = 0;
+                    int shoreEdges = 0;
+                    int[][] directions = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+                    for (int direction = 0; direction < directions.length; direction++) {
+                        int neighborX = x + directions[direction][0];
+                        int neighborZ = z + directions[direction][1];
+                        if (!world.isChunkLoaded(neighborX >> 4, neighborZ >> 4)) {
+                            continue;
+                        }
+
+                        BlockPos neighborPos = new BlockPos(neighborX, y, neighborZ);
+                        if (world.getFluidState(neighborPos).isIn(FluidTags.WATER)) {
+                            waterNeighbors++;
+                        } else {
+                            shoreEdges |= 1 << direction;
+                        }
+                    }
+
+                    // Open water keeps the full wave; narrow rivers and shorelines
+                    // retain visible movement with slightly calmer edge waves.
+                    double waveScale = 0.82 + 0.18 * (waterNeighbors / 4.0);
                     candidates.add(new SurfaceBlock(immutable, y + (double) height,
-                            light, dx * dx + dz * dz));
+                            light, dx * dx + dz * dz, waveScale, shoreEdges));
                     break;
                 }
             }
@@ -175,13 +195,26 @@ public final class WaterSurfaceRenderer {
     ) {
         double x0 = surface.pos().getX();
         double z0 = surface.pos().getZ();
-        double baseY = surface.surfaceY() + amplitude + BASE_LIFT;
+        double localAmplitude = amplitude * surface.waveScale();
+        double localWavelength = wavelength * (0.85 + 0.15 * surface.waveScale());
+        double baseY = surface.surfaceY() + localAmplitude + BASE_LIFT;
         int light = surface.light();
 
         float minU = sprite.getMinU();
         float maxU = sprite.getMaxU();
         float minV = sprite.getMinV();
         float maxV = sprite.getMaxV();
+
+        // Reuse shared grid vertices instead of recalculating each quad corner.
+        SurfaceVertex[][] grid = new SurfaceVertex[subdivisions + 1][subdivisions + 1];
+        for (int sx = 0; sx <= subdivisions; sx++) {
+            for (int sz = 0; sz <= subdivisions; sz++) {
+                double fx = sx / (double) subdivisions;
+                double fz = sz / (double) subdivisions;
+                grid[sx][sz] = vertex(x0 + fx, z0 + fz, baseY, time,
+                        localAmplitude, speed, localWavelength);
+            }
+        }
 
         for (int sx = 0; sx < subdivisions; sx++) {
             for (int sz = 0; sz < subdivisions; sz++) {
@@ -190,10 +223,10 @@ public final class WaterSurfaceRenderer {
                 double fz0 = sz / (double) subdivisions;
                 double fz1 = (sz + 1) / (double) subdivisions;
 
-                SurfaceVertex a = vertex(x0 + fx0, z0 + fz0, baseY, time, amplitude, speed, wavelength);
-                SurfaceVertex b = vertex(x0 + fx0, z0 + fz1, baseY, time, amplitude, speed, wavelength);
-                SurfaceVertex c = vertex(x0 + fx1, z0 + fz1, baseY, time, amplitude, speed, wavelength);
-                SurfaceVertex d = vertex(x0 + fx1, z0 + fz0, baseY, time, amplitude, speed, wavelength);
+                SurfaceVertex a = grid[sx][sz];
+                SurfaceVertex b = grid[sx][sz + 1];
+                SurfaceVertex c = grid[sx + 1][sz + 1];
+                SurfaceVertex d = grid[sx + 1][sz];
 
                 float u0 = minU + (maxU - minU) * (float) fx0;
                 float u1 = minU + (maxU - minU) * (float) fx1;
@@ -204,34 +237,65 @@ public final class WaterSurfaceRenderer {
                 emitTriangle(out, matrix, a, c, d, u0, v0, u1, v1, u1, v0, light);
             }
         }
+
+        drawShoreFoam(out, matrix, sprite, surface, x0, z0, baseY, time,
+                localAmplitude, speed, localWavelength, light);
     }
 
     private static SurfaceVertex vertex(
             double x, double z, double baseY,
             double time, double amplitude, double speed, double wavelength
     ) {
-        SurfacePoint center = displaceSurface(x, z, baseY, time, amplitude, speed, wavelength);
-        double epsilon = 0.035;
-        SurfacePoint plusX = displaceSurface(x + epsilon, z, baseY, time, amplitude, speed, wavelength);
-        SurfacePoint minusX = displaceSurface(x - epsilon, z, baseY, time, amplitude, speed, wavelength);
-        SurfacePoint plusZ = displaceSurface(x, z + epsilon, baseY, time, amplitude, speed, wavelength);
-        SurfacePoint minusZ = displaceSurface(x, z - epsilon, baseY, time, amplitude, speed, wavelength);
+        // Analytic Gerstner-style derivatives avoid four extra displacement
+        // evaluations per vertex, which is important on mobile GPUs/CPUs.
+        double k = (Math.PI * 2.0) / wavelength;
+
+        double a1 = amplitude * 0.48;
+        double k1x = 0.78 * k;
+        double k1z = 0.62 * k;
+        double p1 = (x * 0.78 + z * 0.62) * k - time * speed * 0.82;
+        double s1 = Math.sin(p1);
+        double c1 = Math.cos(p1);
+        double h1x = a1 * 0.72 * 0.78;
+        double h1z = a1 * 0.72 * 0.62;
+
+        double a2 = amplitude * 0.32;
+        double k2x = -0.46 * k * 1.72;
+        double k2z = 0.89 * k * 1.72;
+        double p2 = (x * -0.46 + z * 0.89) * (k * 1.72) - time * speed * 1.27;
+        double s2 = Math.sin(p2);
+        double c2 = Math.cos(p2);
+        double h2x = a2 * 0.68 * -0.46;
+        double h2z = a2 * 0.68 * 0.89;
+
+        double a3 = amplitude * 0.20;
+        double k3x = 0.96 * k * 0.48;
+        double k3z = -0.22 * k * 0.48;
+        double p3 = (x * 0.96 - z * 0.22) * (k * 0.48) - time * speed * 0.43;
+        double s3 = Math.sin(p3);
+        double c3 = Math.cos(p3);
+        double h3x = a3 * 0.55 * 0.96;
+        double h3z = a3 * 0.55 * -0.22;
+
+        double displacedX = x + h1x * c1 + h2x * c2 + h3x * c3;
+        double displacedZ = z + h1z * c1 + h2z * c2 + h3z * c3;
+        double displacedY = baseY + a1 * s1 + a2 * s2 + a3 * s3;
+
+        double dXdx = 1.0 - h1x * s1 * k1x - h2x * s2 * k2x - h3x * s3 * k3x;
+        double dXdz = -h1x * s1 * k1z - h2x * s2 * k2z - h3x * s3 * k3z;
+        double dZdx = -h1z * s1 * k1x - h2z * s2 * k2x - h3z * s3 * k3x;
+        double dZdz = 1.0 - h1z * s1 * k1z - h2z * s2 * k2z - h3z * s3 * k3z;
+        double dYdx = a1 * c1 * k1x + a2 * c2 * k2x + a3 * c3 * k3x;
+        double dYdz = a1 * c1 * k1z + a2 * c2 * k2z + a3 * c3 * k3z;
 
         // Cross the Z tangent with the X tangent so a flat surface points upward.
-        double tx = plusX.x() - minusX.x();
-        double ty = plusX.y() - minusX.y();
-        double tz = plusX.z() - minusX.z();
-        double ux = plusZ.x() - minusZ.x();
-        double uy = plusZ.y() - minusZ.y();
-        double uz = plusZ.z() - minusZ.z();
-
-        double nx = uy * tz - uz * ty;
-        double ny = uz * tx - ux * tz;
-        double nz = ux * ty - uy * tx;
+        double nx = dYdz * dZdx - dZdz * dYdx;
+        double ny = dZdz * dXdx - dXdz * dZdx;
+        double nz = dXdz * dYdx - dYdz * dXdx;
         double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
         if (length < 1.0E-8) length = 1.0;
 
-        return new SurfaceVertex(center.x(), center.y(), center.z(),
+        return new SurfaceVertex(displacedX, displacedY, displacedZ,
                 nx / length, ny / length, nz / length);
     }
 
@@ -273,6 +337,73 @@ public final class WaterSurfaceRenderer {
         return new SurfacePoint(displacedX, displacedY, displacedZ);
     }
 
+    private static void drawShoreFoam(
+            VertexConsumer out, Matrix4f matrix, Sprite sprite, SurfaceBlock surface,
+            double x0, double z0, double baseY, double time,
+            double amplitude, double speed, double wavelength, int light
+    ) {
+        int edges = surface.shoreEdges();
+        if (edges == 0) return;
+
+        int alpha = (int) (58.0 + 42.0 * (0.5 + 0.5
+                * Math.sin(time * 1.7 + x0 * 0.63 + z0 * 0.47)));
+        float u = (sprite.getMinU() + sprite.getMaxU()) * 0.5f;
+        float v = (sprite.getMinV() + sprite.getMaxV()) * 0.5f;
+        double foamY = baseY + 0.006;
+
+        if ((edges & 1) != 0) {
+            emitFoamStrip(out, matrix, x0, z0, x0 + 0.065, z0,
+                    x0 + 0.065, z0 + 1.0, x0, z0 + 1.0,
+                    foamY, time, amplitude, speed, wavelength, u, v, light, alpha);
+        }
+        if ((edges & 2) != 0) {
+            emitFoamStrip(out, matrix, x0 + 0.935, z0, x0 + 1.0, z0,
+                    x0 + 1.0, z0 + 1.0, x0 + 0.935, z0 + 1.0,
+                    foamY, time, amplitude, speed, wavelength, u, v, light, alpha);
+        }
+        if ((edges & 4) != 0) {
+            emitFoamStrip(out, matrix, x0, z0, x0 + 1.0, z0,
+                    x0 + 1.0, z0 + 0.065, x0, z0 + 0.065,
+                    foamY, time, amplitude, speed, wavelength, u, v, light, alpha);
+        }
+        if ((edges & 8) != 0) {
+            emitFoamStrip(out, matrix, x0, z0 + 0.935, x0 + 1.0, z0 + 0.935,
+                    x0 + 1.0, z0 + 1.0, x0, z0 + 1.0,
+                    foamY, time, amplitude, speed, wavelength, u, v, light, alpha);
+        }
+    }
+
+    private static void emitFoamStrip(
+            VertexConsumer out, Matrix4f matrix,
+            double ax, double az, double bx, double bz,
+            double cx, double cz, double dx, double dz,
+            double baseY, double time, double amplitude, double speed, double wavelength,
+            float u, float v, int light, int alpha
+    ) {
+        SurfaceVertex a = vertex(ax, az, baseY, time, amplitude, speed, wavelength);
+        SurfaceVertex b = vertex(bx, bz, baseY, time, amplitude, speed, wavelength);
+        SurfaceVertex c = vertex(cx, cz, baseY, time, amplitude, speed, wavelength);
+        SurfaceVertex d = vertex(dx, dz, baseY, time, amplitude, speed, wavelength);
+        emitFoamVertex(out, matrix, a, u, v, light, alpha);
+        emitFoamVertex(out, matrix, b, u, v, light, alpha);
+        emitFoamVertex(out, matrix, c, u, v, light, alpha);
+        emitFoamVertex(out, matrix, a, u, v, light, alpha);
+        emitFoamVertex(out, matrix, c, u, v, light, alpha);
+        emitFoamVertex(out, matrix, d, u, v, light, alpha);
+    }
+
+    private static void emitFoamVertex(
+            VertexConsumer out, Matrix4f matrix, SurfaceVertex point,
+            float u, float v, int light, int alpha
+    ) {
+        out.vertex(matrix, (float) point.x(), (float) point.y(), (float) point.z())
+                .color(235, 249, 255, alpha)
+                .texture(u, v)
+                .overlay(OverlayTexture.DEFAULT_UV)
+                .light(light == 0 ? LightmapTextureManager.MAX_LIGHT_COORDINATE : light)
+                .normal((float) point.nx(), (float) point.ny(), (float) point.nz());
+    }
+
     private static void emitTriangle(
             VertexConsumer out, Matrix4f matrix,
             SurfaceVertex a, SurfaceVertex b, SurfaceVertex c,
@@ -296,7 +427,8 @@ public final class WaterSurfaceRenderer {
                 .normal((float) point.nx(), (float) point.ny(), (float) point.nz());
     }
 
-    private record SurfaceBlock(BlockPos pos, double surfaceY, int light, double distanceSquared) {
+    private record SurfaceBlock(BlockPos pos, double surfaceY, int light, double distanceSquared,
+                                double waveScale, int shoreEdges) {
     }
 
     private record SurfacePoint(double x, double y, double z) {
