@@ -25,15 +25,23 @@ jobs:
         with:
           gradle-version: '8.10'
 
-      - name: Extract mod source archive
+      - name: Verify and extract mod source archive
         run: |
+          set -euo pipefail
           mkdir -p mod-source
-          unzip -q source/litewaves-3.0-source.zip -d mod-source
+          gzip -t source/litewaves-3.0-source.tar.gz
+          tar -xzf source/litewaves-3.0-source.tar.gz -C mod-source
           test -f mod-source/build.gradle
+          test -f mod-source/settings.gradle
 
       - name: Build Fabric mod
         working-directory: mod-source
         run: gradle build --no-daemon
+
+      - name: Verify JAR output
+        run: |
+          set -euo pipefail
+          find mod-source/build/libs -maxdepth 1 -type f -name '*.jar' -print -quit | grep -q .
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
