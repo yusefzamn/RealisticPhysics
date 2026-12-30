@@ -86,10 +86,8 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         double incomingY = this.velocityY;
         double incomingZ = this.velocityZ;
         super.tick();
-        handleWaterContact();
+        handleWaterPhysics();
 
-        // Particle.move clips blocked motion. A sharp loss of displacement
-        // indicates contact; use a small damped response instead of a rigid solver.
         double movedX = this.x - this.prevPosX;
         double movedY = this.y - this.prevPosY;
         double movedZ = this.z - this.prevPosZ;
@@ -97,30 +95,20 @@ public final class BlockFragmentParticle extends BlockDustParticle {
                 && Math.abs(movedX) < Math.abs(incomingX) * 0.35;
         boolean hitZ = Math.abs(incomingZ) > 0.035
                 && Math.abs(movedZ) < Math.abs(incomingZ) * 0.35;
-        if (hitX) {
-            this.velocityX = -incomingX * 0.18;
-        }
-        if (hitZ) {
-            this.velocityZ = -incomingZ * 0.18;
-        }
-        // A ceiling impact is handled separately from the floor bounce so a
-        // fragment cannot retain upward velocity after its movement was clipped.
+        if (hitX) this.velocityX = -incomingX * 0.18;
+        if (hitZ) this.velocityZ = -incomingZ * 0.18;
+
         boolean hitCeiling = incomingY > 0.045 && movedY < incomingY * 0.35;
-        if (hitCeiling) {
-            this.velocityY = -incomingY * 0.12;
-        }
+        if (hitCeiling) this.velocityY = -incomingY * 0.12;
         boolean hitFloor = !wasOnGround && this.onGround;
 
-        if (hitFloor && incomingY < -0.12
-                && this.bounceCount < MAX_BOUNCES) {
+        if (hitFloor && incomingY < -0.12 && this.bounceCount < MAX_BOUNCES) {
             this.bounceCount++;
             this.velocityY = Math.min(0.20, Math.max(0.055, -incomingY * 0.30));
             this.velocityX *= 0.58;
             this.velocityZ *= 0.58;
             this.onGround = false;
         } else if (this.onGround) {
-            // Read the block directly below only while grounded. Its slipperiness
-            // controls how quickly fragments slide, without extra world scans.
             float friction = getGroundFriction();
             this.spinX = clamp(this.spinX * 0.45f + (float) this.velocityZ * 1.8f, -0.22f, 0.22f);
             this.spinZ = clamp(this.spinZ * 0.45f - (float) this.velocityX * 1.8f, -0.22f, 0.22f);
@@ -166,26 +154,28 @@ public final class BlockFragmentParticle extends BlockDustParticle {
         }
     }
 
-    private void handleWaterContact() {
-        if (this.hasEnteredWater) {
-            return;
-        }
+    /**
+     * Water slows horizontal motion and supplies a small buoyant lift while
+     * the fragment is submerged. Splash feedback is emitted only on first entry.
+     */
+    private void handleWaterPhysics() {
         BlockPos fluidPos = BlockPos.ofFloored(this.x, this.y, this.z);
         if (!this.world.getFluidState(fluidPos).isIn(FluidTags.WATER)) {
             return;
         }
 
-        this.hasEnteredWater = true;
-        this.velocityX *= 0.62;
-        this.velocityY *= 0.38;
-        this.velocityZ *= 0.62;
+        if (!this.hasEnteredWater) {
+            this.hasEnteredWater = true;
+            this.world.addParticle(
+                    ParticleTypes.SPLASH,
+                    this.x, this.y, this.z,
+                    this.velocityX * 0.18, 0.035, this.velocityZ * 0.18
+            );
+        }
 
-        // One lightweight splash per fragment, never a per-tick water effect.
-        this.world.addParticle(
-                ParticleTypes.SPLASH,
-                this.x, this.y, this.z,
-                this.velocityX * 0.18, 0.035, this.velocityZ * 0.18
-        );
+        this.velocityX *= 0.84;
+        this.velocityZ *= 0.84;
+        this.velocityY = Math.min(0.08, this.velocityY * 0.78 + 0.028);
     }
 
     private float getGroundFriction() {
