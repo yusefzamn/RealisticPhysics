@@ -1,13 +1,13 @@
 # RealisticPhysics
 
-A performance-conscious Fabric mod for Minecraft Java Edition 1.21.1.
+A Fabric mod workspace for Minecraft Java Edition 1.21.1.
 
-## Project status
+## Included source: Lite Waves 3.0
 
-This repository is the home of an experimental physics mod targeting Minecraft 1.21.1 with Fabric. The first milestone is a lightweight block-break debris prototype. Full block rigid-body physics, falling trees, item physics, and fluid simulation are not implemented yet.
+This repository includes the supplied client-side **Lite Waves 3.0** Fabric mod source. It adds animated water surface waves, boat/rider bobbing and tilt, and Arabic in-game controls.
 
-## Development principles
+## Build
 
-- Keep performance suitable for low-memory Android Java runtimes.
-- Prefer bounded simulation work and configurable effects.
-- Validate each feature against the exact Minecraft and Fabric versions.
+The GitHub Actions workflow extracts `source/litewaves-3.0-source.zip`, builds it with Java 21 and Gradle 8.10, then publishes the mod JAR as a downloadable workflow artifact named `LiteWaves-3.0.0`.
+
+The built JAR is compatible with Minecraft 1.21.1 and Fabric Loader 0.16.5 or newer.
