@@ -1,4 +1,4 @@
-name: Build Lite Waves 3.2
+name: Build Lite Waves 3.3
 on:
   push:
     branches: [main, master]
@@ -22,15 +22,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10'
-      - name: Verify and extract Lite Waves 3.2 source
+      - name: Verify and extract Lite Waves 3.3 source
         run: |
           set -euo pipefail
           mkdir -p mod-source
-          gzip -t source/litewaves-3.2-source.tar.gz
-          tar -xzf source/litewaves-3.2-source.tar.gz -C mod-source
+          gzip -t source/litewaves-3.3-source.tar.gz
+          tar -xzf source/litewaves-3.3-source.tar.gz -C mod-source
           test -f mod-source/build.gradle
           test -f mod-source/settings.gradle
-          grep -q "version = '3.2.0'" mod-source/build.gradle
+          grep -q "version = '3.3.0'" mod-source/build.gradle
+          grep -q '"version": "3.3.0"' mod-source/src/main/resources/fabric.mod.json
       - name: Build Fabric mod
         working-directory: mod-source
         run: gradle build --no-daemon
@@ -38,9 +39,9 @@ jobs:
         run: |
           set -euo pipefail
           find mod-source/build/libs -maxdepth 1 -type f -name '*.jar' -print -quit | grep -q .
-      - name: Upload Lite Waves 3.2 JAR
+      - name: Upload Lite Waves 3.3 JAR
         uses: actions/upload-artifact@v4
         with:
-          name: LiteWaves-3.2.0
+          name: LiteWaves-3.3.0
           path: mod-source/build/libs/*.jar
           if-no-files-found: error
