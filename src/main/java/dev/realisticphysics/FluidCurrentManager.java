@@ -85,11 +85,13 @@ public final class FluidCurrentManager {
         if (flow != null) {
             double horizontalLengthSquared = flow.x * flow.x + flow.z * flow.z;
             if (horizontalLengthSquared >= 1.0E-6) {
-                double maxImpulse = entity instanceof LivingEntity ? 0.0025
-                        : entity instanceof BoatEntity ? 0.005 : 0.004;
-                double scale = Math.min(maxImpulse / Math.sqrt(horizontalLengthSquared), 0.20);
+                double impulse = entity instanceof LivingEntity ? 0.012
+                        : entity instanceof BoatEntity ? 0.024 : 0.018;
+                double inverseLength = 1.0 / Math.sqrt(horizontalLengthSquared);
                 entity.setVelocity(entity.getVelocity().add(
-                        flow.x * scale, 0.0, flow.z * scale
+                        flow.x * inverseLength * impulse,
+                        0.0,
+                        flow.z * inverseLength * impulse
                 ));
             }
         }
