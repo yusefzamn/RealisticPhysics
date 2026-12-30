@@ -14,5 +14,6 @@ public final class RealisticPhysics implements ModInitializer {
         StructuralCollapseManager.register();
         LeavesPhysicsManager.register();
         FluidCurrentManager.register();
+        MobPhysicsManager.register();
     }
 }
