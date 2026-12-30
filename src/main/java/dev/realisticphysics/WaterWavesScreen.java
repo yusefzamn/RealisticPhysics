@@ -93,7 +93,7 @@ public final class WaterWavesScreen extends Screen {
 
     @Override
     public void render(net.minecraft.client.gui.DrawContext context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context);
+        this.renderBackground(context, mouseX, mouseY, delta);
         context.drawCenteredTextWithShadow(this.textRenderer,
                 Text.literal("Animated water surface"), this.width / 2, 30, 0xFFFFFF);
         context.drawCenteredTextWithShadow(this.textRenderer,
