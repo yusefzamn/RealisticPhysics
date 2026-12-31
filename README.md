@@ -2,11 +2,17 @@
 
 A Fabric mod workspace for Minecraft Java Edition 1.21.1.
 
-## Included source: Lite Waves 3.5
+## Included source: Lite Waves 3.5.1
 
 This repository includes the supplied client-side **Lite Waves** Fabric mod source
-(versions 3.0 through 3.5). It adds animated water surface waves, boat/rider
+(versions 3.0 through 3.5.1). It adds animated water surface waves, boat/rider
 bobbing and tilt, and Arabic in-game controls.
+
+What changed in 3.5.1:
+
+- Explosions splash and send a shockwave ring in any water, lakes and rivers included, and fade faster.
+- Wave steepness flattens automatically at high wave height, so crests no longer fold over at the maximum height setting.
+- Lakes and rivers keep the vanilla water texture (with shore foam) instead of a flat glassy look.
 
 What changed in 3.5:
 
@@ -31,6 +37,6 @@ What changed in 3.4:
 
 ## Build
 
-The GitHub Actions workflow extracts `source/litewaves-3.5-source.tar.gz`, builds it with Java 21 and Gradle 8.10, then publishes the mod JAR as a downloadable workflow artifact named `LiteWaves-3.5.0`.
+The GitHub Actions workflow extracts `source/litewaves-3.5.1-source.tar.gz`, builds it with Java 21 and Gradle 8.10, then publishes the mod JAR as a downloadable workflow artifact named `LiteWaves-3.5.1`.
 
 The built JAR is compatible with Minecraft 1.21.1 and Fabric Loader 0.16.5 or newer.
